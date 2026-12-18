@@ -165,6 +165,12 @@ private:
 
     void PasteFromClipboard();
 
+    void GetOrderedSelectionBounds(int& startRow, int& startCol, int& endRow, int& endCol) const;
+
+    void GetRowSelectionCols(int row, int startRow, int startCol, int endRow, int endCol, int& colStart, int& colEnd) const;
+
+    int GetRowContentEndCol(int row) const;
+
     bool IsInAlternateScreen() const;
 
     

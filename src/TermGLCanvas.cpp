@@ -1074,19 +1074,19 @@ void TermGLCanvas::Render() {
 
         
 
-        int start_row = std::min(m_selection_start_row, m_selection_end_row);
+        int sel_start_row, sel_start_col, sel_end_row, sel_end_col;
+        GetOrderedSelectionBounds(sel_start_row, sel_start_col, sel_end_row, sel_end_col);
+        sel_start_row = std::max(0, std::min(sel_start_row, m_rows_count - 1));
+        sel_end_row = std::max(0, std::min(sel_end_row, m_rows_count - 1));
 
-        int end_row = std::max(m_selection_start_row, m_selection_end_row);
+        for (int row = sel_start_row; row <= sel_end_row; row++) {
 
-        int start_col = std::min(m_selection_start_col, m_selection_end_col);
+            int col_start, col_end;
+            GetRowSelectionCols(row, sel_start_row, sel_start_col, sel_end_row, sel_end_col, col_start, col_end);
+            col_start = std::max(0, std::min(col_start, m_cols_count - 1));
+            col_end = std::min(col_end, m_cols_count - 1);
 
-        int end_col = std::max(m_selection_start_col, m_selection_end_col);
-
-        
-
-        for (int row = start_row; row <= end_row; row++) {
-
-            for (int col = start_col; col <= end_col; col++) {
+            for (int col = col_start; col <= col_end; col++) {
 
                 float x = col * cell_width + margin_x;
 
@@ -1422,9 +1422,9 @@ void TermGLCanvas::OnKeyDown(wxKeyEvent& event) {
 
     if (HandleZoomInput(event)) return;
 
-    // Check for Ctrl+C to copy selection (only if there's a selection)
+    // Check for Ctrl+C (or Cmd+C on macOS) to copy selection (only if there's a selection)
 
-    if (event.GetKeyCode() == WXK_CONTROL_C || (event.ControlDown() && event.GetKeyCode() == 'C')) {
+    if (event.GetKeyCode() == WXK_CONTROL_C || ((event.ControlDown() || event.CmdDown()) && event.GetKeyCode() == 'C')) {
 
         if (m_selection_start_row != m_selection_end_row || m_selection_start_col != m_selection_end_col) {
 
@@ -1448,9 +1448,9 @@ void TermGLCanvas::OnKeyDown(wxKeyEvent& event) {
 
 
 
-    // Check for Ctrl+V to paste from clipboard
+    // Check for Ctrl+V (or Cmd+V on macOS) to paste from clipboard
 
-    if (event.ControlDown() && event.GetKeyCode() == 'V') {
+    if ((event.ControlDown() || event.CmdDown()) && event.GetKeyCode() == 'V') {
 
         PasteFromClipboard();
 
@@ -2177,6 +2177,55 @@ void TermGLCanvas::OnClosePanel(wxCommandEvent& event) {
 
 
 
+void TermGLCanvas::GetOrderedSelectionBounds(int& startRow, int& startCol, int& endRow, int& endCol) const {
+    if (m_selection_start_row < m_selection_end_row ||
+        (m_selection_start_row == m_selection_end_row && m_selection_start_col <= m_selection_end_col)) {
+        startRow = m_selection_start_row;
+        startCol = m_selection_start_col;
+        endRow = m_selection_end_row;
+        endCol = m_selection_end_col;
+    } else {
+        startRow = m_selection_end_row;
+        startCol = m_selection_end_col;
+        endRow = m_selection_start_row;
+        endCol = m_selection_start_col;
+    }
+}
+
+int TermGLCanvas::GetRowContentEndCol(int row) const {
+    int endCol = -1;
+    for (const auto& cell : m_screen_cells) {
+        if ((int)cell.cell_y == row && cell.char_code != 0 && cell.char_code != ' ') {
+            int col = (int)cell.cell_x;
+            if (col > endCol) endCol = col;
+        }
+    }
+    return endCol;
+}
+
+void TermGLCanvas::GetRowSelectionCols(int row, int startRow, int startCol, int endRow, int endCol, int& colStart, int& colEnd) const {
+    int contentEnd = GetRowContentEndCol(row);
+    int maxCol = std::max(0, m_cols_count - 1);
+
+    if (startRow == endRow) {
+        // Single-row selection: between the two columns, trimmed to content
+        colStart = std::min(startCol, endCol);
+        colEnd = std::min(std::max(startCol, endCol), contentEnd);
+    } else if (row == startRow) {
+        // First row of a multi-row selection: from anchor col to end of line
+        colStart = startCol;
+        colEnd = std::min(contentEnd, maxCol);
+    } else if (row == endRow) {
+        // Last row: from line start to the cursor column
+        colStart = 0;
+        colEnd = std::min(endCol, std::min(contentEnd, maxCol));
+    } else {
+        // Middle rows: whole line
+        colStart = 0;
+        colEnd = std::min(contentEnd, maxCol);
+    }
+}
+
 void TermGLCanvas::CopySelectionToClipboard() {
 
     SSH_LOG("CopySelectionToClipboard called");
@@ -2199,19 +2248,19 @@ void TermGLCanvas::CopySelectionToClipboard() {
 
     
 
-    // Determine selection bounds
+    // Determine selection bounds (flow selection: ordered start/end)
 
-    int start_row = std::min(m_selection_start_row, m_selection_end_row);
+    int start_row, start_col, end_row, end_col;
 
-    int end_row = std::max(m_selection_start_row, m_selection_end_row);
+    GetOrderedSelectionBounds(start_row, start_col, end_row, end_col);
 
-    int start_col = std::min(m_selection_start_col, m_selection_end_col);
+    start_row = std::max(0, std::min(start_row, m_rows_count - 1));
 
-    int end_col = std::max(m_selection_start_col, m_selection_end_col);
+    end_row = std::max(0, std::min(end_row, m_rows_count - 1));
 
     
 
-    SSH_LOG("Selection bounds: rows " << start_row << "-" << end_row << ", cols " << start_col << "-" << end_col);
+    SSH_LOG("Selection bounds: rows " << start_row << "-" << end_row);
 
     
 
@@ -2223,7 +2272,17 @@ void TermGLCanvas::CopySelectionToClipboard() {
 
     for (int row = start_row; row <= end_row; row++) {
 
-        for (int col = start_col; col <= end_col; col++) {
+        int col_start, col_end;
+
+        GetRowSelectionCols(row, start_row, start_col, end_row, end_col, col_start, col_end);
+
+        col_start = std::max(0, col_start);
+
+        col_end = std::min(col_end, m_cols_count - 1);
+
+        
+
+        for (int col = col_start; col <= col_end; col++) {
 
             int index = row * m_cols_count + col;
 
@@ -2341,35 +2400,41 @@ void TermGLCanvas::CopySelectionToClipboard() {
 
 void TermGLCanvas::PasteFromClipboard() {
     if (wxTheClipboard->Open()) {
-        if (wxTheClipboard->IsSupported(wxDF_TEXT)) {
+        if (wxTheClipboard->IsSupported(wxDF_TEXT) || wxTheClipboard->IsSupported(wxDF_UNICODETEXT)) {
             wxTextDataObject data;
             wxTheClipboard->GetData(data);
             wxString text = data.GetText();
             wxTheClipboard->Close();
 
-            // Check if text length is <= 255
-            if (text.length() <= 255) {
-                wxScopedCharBuffer utf8_buf = text.ToUTF8();
-                if (key_callback_ && utf8_buf.data()) {
-                    size_t len = strlen(utf8_buf.data());
-                    key_callback_(utf8_buf.data(), static_cast<int>(len));
-                    SSH_LOG("Pasted " << len << " characters from clipboard");
+            wxScopedCharBuffer utf8_buf = text.ToUTF8();
+            if (key_callback_ && utf8_buf.data()) {
+                size_t len = strlen(utf8_buf.data());
+                const size_t kMaxPasteBytes = 64 * 1024;
+                if (len > kMaxPasteBytes) {
+                    SSH_LOG("Clipboard text too long (" << len << " > " << kMaxPasteBytes << "), skipping paste");
+                    return;
+                }
 
-                    // Update input buffer for local/SSH terminals for command interception
-                    TerminalPanel* panel = wxDynamicCast(GetParent(), TerminalPanel);
-                    if (panel) {
-                        std::string pasted_str(utf8_buf.data(), len);
-                        if (panel->IsLocalTerminal()) {
-                            panel->AppendToInputBuffer(pasted_str);
-                            SSH_LOG("Pasted to input buffer: '" << pasted_str << "', buffer now='" << panel->GetInputBuffer() << "'");
-                        } else {
-                            m_sshInputBuffer += pasted_str;
-                            SSH_LOG("Pasted to SSH input buffer: '" << pasted_str << "', m_sshInputBuffer now='" << m_sshInputBuffer << "'");
-                        }
+                // Send in chunks to avoid a single oversized write
+                const size_t kChunkSize = 4096;
+                for (size_t offset = 0; offset < len; offset += kChunkSize) {
+                    size_t chunk = std::min(kChunkSize, len - offset);
+                    key_callback_(utf8_buf.data() + offset, static_cast<int>(chunk));
+                }
+                SSH_LOG("Pasted " << len << " bytes from clipboard");
+
+                // Update input buffer for local/SSH terminals for command interception
+                TerminalPanel* panel = wxDynamicCast(GetParent(), TerminalPanel);
+                if (panel) {
+                    std::string pasted_str(utf8_buf.data(), len);
+                    if (panel->IsLocalTerminal()) {
+                        panel->AppendToInputBuffer(pasted_str);
+                        SSH_LOG("Pasted to input buffer: '" << pasted_str << "', buffer now='" << panel->GetInputBuffer() << "'");
+                    } else {
+                        m_sshInputBuffer += pasted_str;
+                        SSH_LOG("Pasted to SSH input buffer: '" << pasted_str << "', m_sshInputBuffer now='" << m_sshInputBuffer << "'");
                     }
                 }
-            } else {
-                SSH_LOG("Clipboard text too long (" << text.length() << " > 255), skipping paste");
             }
         } else {
             wxTheClipboard->Close();
