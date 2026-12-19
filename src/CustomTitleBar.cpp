@@ -355,6 +355,68 @@ void CustomTitleBar::LayoutTabs() {
     Layout();
 }
 
+void CustomTitleBar::HandleTabDragMove(ConnectInfo* draggedTab, const wxPoint& screenPos) {
+    if (!draggedTab) return;
+    if (m_draggingTab != draggedTab && m_tabs.size() < 2) return;
+
+    if (m_draggingTab != draggedTab) {
+        // Drag start: detach the tab from m_tabs so the rest compact,
+        // then float it under the cursor like a browser tab
+        auto it = std::find(m_tabs.begin(), m_tabs.end(), draggedTab);
+        if (it == m_tabs.end()) return;
+        m_dragInsertIndex = (int)(it - m_tabs.begin());
+        m_tabs.erase(it);
+        m_draggingTab = draggedTab;
+        m_dragTabSize = draggedTab->GetSize();
+        LayoutTabs();
+        draggedTab->Raise();
+    }
+
+    // Float the dragged tab under the cursor, bottom-aligned with the bar
+    wxPoint clientPos = ScreenToClient(screenPos);
+    int tabW = m_dragTabSize.GetWidth();
+    int tabH = m_dragTabSize.GetHeight();
+    int barW = GetClientSize().GetWidth();
+    int barH = GetClientSize().GetHeight();
+    int x = clientPos.x - tabW / 2;
+    int y = barH - tabH;
+    if (x < 0) x = 0;
+    if (x + tabW > barW) x = barW - tabW;
+    if (y < 0) y = 0;
+    draggedTab->SetPosition(wxPoint(x, y));
+    draggedTab->Refresh();
+
+    // Insertion index = number of visible tab centers left of the cursor.
+    // Visible tabs form a prefix of m_tabs, so the count is also the
+    // m_tabs index (clamped to the visible range, before hidden tabs).
+    int insertIdx = 0;
+    int visibleCount = 0;
+    for (auto* tab : m_tabs) {
+        if (!tab->IsShown()) break;
+        ++visibleCount;
+        wxRect r = tab->GetScreenRect();
+        if (screenPos.x > r.GetLeft() + r.GetWidth() / 2) {
+            ++insertIdx;
+        }
+    }
+    m_dragInsertIndex = std::min(insertIdx, visibleCount);
+    m_dragIndicatorX = clientPos.x;
+    Refresh();
+}
+
+void CustomTitleBar::HandleTabDragEnd() {
+    if (!m_draggingTab) return;
+
+    int idx = std::max(0, std::min(m_dragInsertIndex, (int)m_tabs.size()));
+    m_tabs.insert(m_tabs.begin() + idx, m_draggingTab);
+    m_draggingTab = nullptr;
+    m_dragInsertIndex = -1;
+    m_dragIndicatorX = -1;
+
+    LayoutTabs();
+    Refresh();
+}
+
 ConnectInfo* CustomTitleBar::GetLastTab() {
     return m_tabs.empty() ? nullptr : m_tabs.back();
 }
@@ -936,6 +998,12 @@ void CustomTitleBar::OnPaint(wxPaintEvent& event) {
     wxSize clientSize = GetClientSize();
     dc.SetBackground(wxBrush(CurrentUiPalette().titleBg));
     dc.Clear();
+
+    // Drag insertion indicator
+    if (m_dragIndicatorX >= 0) {
+        dc.SetPen(wxPen(CurrentUiPalette().accent, 2));
+        dc.DrawLine(m_dragIndicatorX, 0, m_dragIndicatorX, clientSize.y);
+    }
 }
 
 void CustomTitleBar::OnEraseBackground(wxEraseEvent& event) {

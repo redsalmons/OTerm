@@ -203,6 +203,10 @@ ConnectInfo::ConnectInfo(wxWindow* parent, const wxString& label, wxWindow* cont
 
     Bind(wxEVT_LEFT_DOWN, &ConnectInfo::OnSelected, this);
 
+    Bind(wxEVT_MOTION, &ConnectInfo::OnDragMotion, this);
+
+    Bind(wxEVT_LEFT_UP, &ConnectInfo::OnDragEnd, this);
+
     m_label->Bind(wxEVT_LEFT_DOWN, &ConnectInfo::OnSelected, this);
 
     m_label->Bind(wxEVT_LEFT_DCLICK, &ConnectInfo::OnLabelDoubleClick, this);
@@ -1063,12 +1067,55 @@ void ConnectInfo::OnClose(wxCommandEvent& event) {
 
 void ConnectInfo::OnSelected(wxMouseEvent& event) {
 
+    m_dragStartScreenPos = wxGetMousePosition();
+    m_dragPending = true;
+    m_dragging = false;
+    CaptureMouse();
+
     wxCommandEvent selectedEvent(wxEVT_TAB_SELECTED, GetId());
 
     selectedEvent.SetEventObject(this);
 
     wxPostEvent(GetParent(), selectedEvent);
 
+}
+
+void ConnectInfo::OnDragMotion(wxMouseEvent& event) {
+    if (!m_dragPending) {
+        event.Skip();
+        return;
+    }
+
+    wxPoint screenPos = wxGetMousePosition();
+    if (!m_dragging) {
+        int dx = screenPos.x - m_dragStartScreenPos.x;
+        int dy = screenPos.y - m_dragStartScreenPos.y;
+        if (dx * dx + dy * dy < 36) {
+            return;
+        }
+        m_dragging = true;
+    }
+
+    CustomTitleBar* titleBar = dynamic_cast<CustomTitleBar*>(GetParent());
+    if (titleBar) {
+        titleBar->HandleTabDragMove(this, screenPos);
+    }
+    event.Skip();
+}
+
+void ConnectInfo::OnDragEnd(wxMouseEvent& event) {
+    if (m_dragging) {
+        CustomTitleBar* titleBar = dynamic_cast<CustomTitleBar*>(GetParent());
+        if (titleBar) {
+            titleBar->HandleTabDragEnd();
+        }
+    }
+    m_dragPending = false;
+    m_dragging = false;
+    if (HasCapture()) {
+        ReleaseMouse();
+    }
+    event.Skip();
 }
 
 void ConnectInfo::OnLabelDoubleClick(wxMouseEvent& event) {

@@ -23,6 +23,8 @@ public:
     int FindNotebookPage(wxWindow* contentPanel) const;
     const std::vector<ConnectInfo*>& GetTabs() const { return m_tabs; }
     void RelayoutTabs() { LayoutTabs(); Refresh(); }
+    void HandleTabDragMove(ConnectInfo* draggedTab, const wxPoint& screenPos);
+    void HandleTabDragEnd();
     void ApplyPaletteColours();
 
 private:
@@ -68,6 +70,10 @@ private:
     wxButton* m_newTabButton;
     std::vector<ConnectInfo*> m_tabs;
     std::vector<int> m_overflowIndices;
+    ConnectInfo* m_draggingTab = nullptr;
+    int m_dragInsertIndex = -1;
+    int m_dragIndicatorX = -1;
+    wxSize m_dragTabSize;
     int m_maxTabContainerWidth;
     wxWindow* m_appWindow;
     bool m_isFullScreen;

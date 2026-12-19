@@ -112,6 +112,10 @@ private:
 
     void OnSelected(wxMouseEvent& event);
 
+    void OnDragMotion(wxMouseEvent& event);
+
+    void OnDragEnd(wxMouseEvent& event);
+
     void OnLabelDoubleClick(wxMouseEvent& event);
 
     void OnLabelTextEnter(wxCommandEvent& event);
@@ -145,6 +149,12 @@ private:
     bool m_isHovered;
 
     bool m_isLocalTerminal;
+
+    bool m_dragPending = false;
+
+    bool m_dragging = false;
+
+    wxPoint m_dragStartScreenPos;
 
 
 
