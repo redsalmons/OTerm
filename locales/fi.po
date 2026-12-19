@@ -1,0 +1,362 @@
+# Finnish translation for OceanTerm
+msgid ""
+msgstr ""
+"Project-Id-Version: OceanTerm\n"
+"Language: fi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "localDirectory"
+msgstr "Paikallinen kansio"
+
+msgid "remoteDirectory"
+msgstr "Etäkansio"
+
+msgid "name"
+msgstr "Nimi"
+
+msgid "size"
+msgstr "Koko"
+
+msgid "changed"
+msgstr "Muokattu"
+
+msgid "action"
+msgstr "Toiminto"
+
+msgid "local"
+msgstr "Paikallinen"
+
+msgid "remote"
+msgstr "Etä"
+
+msgid "progress"
+msgstr "Edistyminen"
+
+msgid "status"
+msgstr "Tila"
+
+msgid "result"
+msgstr "Tulos"
+
+msgid "refresh"
+msgstr "Päivitä"
+
+msgid "transferTasks"
+msgstr "Siirrot"
+
+msgid "deviceName"
+msgstr "Laitteen nimi"
+
+msgid "username"
+msgstr "Käyttäjätunnus"
+
+msgid "hostAddress"
+msgstr "Palvelimen osoite"
+
+msgid "port"
+msgstr "Portti"
+
+msgid "deviceGroup"
+msgstr "Laiteryhmä"
+
+msgid "authMethod"
+msgstr "Todennustapa"
+
+msgid "passwordKey"
+msgstr "Salasana / Avain"
+
+msgid "browse"
+msgstr "Selaa…"
+
+msgid "connect"
+msgstr "Yhdistä"
+
+msgid "save"
+msgstr "Tallenna"
+
+msgid "cancel"
+msgstr "Peruuta"
+
+msgid "password"
+msgstr "Salasana"
+
+msgid "key"
+msgstr "Avain"
+
+msgid "selectKeyFile"
+msgstr "Valitse avaintiedosto"
+
+msgid "failedToReadKeyFile"
+msgstr "Avaintiedoston lukeminen epäonnistui."
+
+msgid "keyContentCannotBeEmpty"
+msgstr "Anna avaimen sisältö."
+
+msgid "loginNameCannotBeEmpty"
+msgstr "Anna käyttäjätunnus."
+
+msgid "hostAddressCannotBeEmpty"
+msgstr "Anna palvelimen osoite."
+
+msgid "invalidKeyFormat"
+msgstr "Virheellinen avaimen muoto. Liitä yksityinen avain, joka sisältää rivit -----BEGIN ja -----END."
+
+msgid "devices"
+msgstr "Laitteet"
+
+msgid "deviceList"
+msgstr "Laiteluettelo"
+
+msgid "fileTransfer"
+msgstr "Tiedostonsiirto"
+
+msgid "download"
+msgstr "Lataa"
+
+msgid "upload"
+msgstr "Lähetä"
+
+msgid "settings"
+msgstr "Asetukset"
+
+msgid "language"
+msgstr "Kieli"
+
+msgid "chinese"
+msgstr "Kiina"
+
+msgid "english"
+msgstr "Englanti"
+
+msgid "font"
+msgstr "Fontti"
+
+msgid "fontSize"
+msgstr "Fonttikoko"
+
+msgid "basicConfig"
+msgstr "Yleiset"
+
+msgid "oceanTerm"
+msgstr "OTerm"
+
+msgid "home"
+msgstr "Etusivu"
+
+msgid "tab"
+msgstr "Välilehti"
+
+msgid "pending"
+msgstr "Odottaa"
+
+msgid "waiting"
+msgstr "Jonossa"
+
+msgid "processing"
+msgstr "Käsitellään"
+
+msgid "transferring"
+msgstr "Siirretään"
+
+msgid "completed"
+msgstr "Valmis"
+
+msgid "failed"
+msgstr "Epäonnistui"
+
+msgid "success"
+msgstr "Onnistui"
+
+msgid "transferFailed"
+msgstr "Siirto epäonnistui"
+
+msgid "welcomeSlogan"
+msgstr "Ja silti rakkaus jää"
+
+msgid "masterPasswordConfig"
+msgstr "Pääsalasanan asetukset"
+
+msgid "enterPassword"
+msgstr "Anna salasana"
+
+msgid "confirmPassword"
+msgstr "Vahvista salasana"
+
+msgid "set"
+msgstr "Aseta"
+
+msgid "reset"
+msgstr "Nollaa"
+
+msgid "masterPasswordSet"
+msgstr "Pääsalasana on asetettu."
+
+msgid "passwordCannotBeEmpty"
+msgstr "Anna salasana."
+
+msgid "passwordsDoNotMatch"
+msgstr "Salasanat eivät täsmää."
+
+msgid "masterPasswordSetSuccessfully"
+msgstr "Pääsalasana asetettu."
+
+msgid "masterPasswordSavedSuccessfully"
+msgstr "Pääsalasana tallennettu."
+
+msgid "masterPasswordResetSuccessfully"
+msgstr "Pääsalasana nollattu."
+
+msgid "error"
+msgstr "Virhe"
+
+msgid "setupMasterPassword"
+msgstr "Aseta pääsalasana"
+
+msgid "enterMasterPassword"
+msgstr "Anna pääsalasana"
+
+msgid "ok"
+msgstr "OK"
+
+msgid "incorrectPasswordAttempts"
+msgstr "Väärä salasana. Yrityksiä jäljellä: %d"
+
+msgid "tooManyFailedAttempts"
+msgstr "Liian monta epäonnistunutta yritystä. Sovellus suljetaan."
+
+msgid "searchHint"
+msgstr "Hae"
+
+msgid "index"
+msgstr "Nro"
+
+msgid "deviceNameHeader"
+msgstr "Laitteen nimi"
+
+msgid "category"
+msgstr "Luokka"
+
+msgid "address"
+msgstr "Osoite"
+
+msgid "ip"
+msgstr "IP"
+
+msgid "authType"
+msgstr "Todennus"
+
+msgid "operation"
+msgstr "Toiminto"
+
+msgid "open"
+msgstr "Avaa"
+
+msgid "delete"
+msgstr "Poista"
+
+msgid "passwordAuth"
+msgstr "Salasana"
+
+msgid "keyAuth"
+msgstr "Avain"
+
+msgid "noAuth"
+msgstr "Ei todennusta"
+
+msgid "incorrectPassword"
+msgstr "Väärä salasana"
+
+msgid "masterPasswordWarning"
+msgstr "Pääsalasanaa käytetään paikallisten tietojen salaamiseen. Jos kadotat sen, et voi enää käyttää tietoja. OT ei tarjoa palautustyökaluja. Säilytä salasana turvallisessa paikassa."
+
+msgid "addDevice"
+msgstr "Lisää laite"
+
+msgid "add"
+msgstr "Avaa"
+
+msgid "copy"
+msgstr "Kopioi"
+
+msgid "paste"
+msgstr "Liitä"
+
+msgid "horizontalSplit"
+msgstr "Jaa vaakasuunnassa"
+
+msgid "verticalSplit"
+msgstr "Jaa pystysuunnassa"
+
+msgid "closePanel"
+msgstr "Sulje paneeli"
+
+msgid "localConnection"
+msgstr "Paikallinen yhteys"
+
+msgid "theme"
+msgstr "Teema"
+
+msgid "themeOceanDark"
+msgstr "Valtameri, tumma"
+
+msgid "themeOceanLight"
+msgstr "Valtameri, vaalea"
+
+msgid "themeSolarizedDark"
+msgstr "Solarized, tumma"
+
+msgid "themeDracula"
+msgstr "Dracula"
+
+msgid "themeClassicDark"
+msgstr "Klassinen tumma"
+
+msgid "searchPlaceholder"
+msgstr "Hae nimellä, osoitteella tai ryhmällä…"
+
+msgid "noDevices"
+msgstr "Ei vielä laitteita. Lisää laite napsauttamalla +."
+
+msgid "noSearchResults"
+msgstr "Hakua vastaavia laitteita ei löytynyt"
+
+msgid "deviceCount"
+msgstr "Laitteita yhteensä: %d"
+
+msgid "deviceCountFiltered"
+msgstr "Löytyi: %d / %d"
+
+msgid "followSystem"
+msgstr "Järjestelmän kieli"
+
+msgid "languageRestartHint"
+msgstr "Ota kieli käyttöön kaikissa ikkunoissa käynnistämällä OceanTerm uudelleen."
+
+msgid "selectFont"
+msgstr "Valitse fontti…"
+
+msgid "selectMonospaceFont"
+msgstr "Valitse tasalevyinen fontti"
+
+msgid "preview"
+msgstr "Esikatselu"
+
+msgid "confirmDeleteDevice"
+msgstr "Poistetaanko laite ”%s”?"
+
+msgid "chooseLocalFolder"
+msgstr "Valitse paikallinen kansio…"
+
+msgid "folderAccessFailed"
+msgstr "Kansion käyttöoikeuden tallentaminen epäonnistui."
+
+msgid "folderRestoreFailed"
+msgstr "Joitakin kansioiden käyttöoikeuksia ei voitu palauttaa. Valitse kansiot uudelleen tiedostonsiirtoikkunassa."
+
+msgid "folderOpenFailed"
+msgstr "Kansio ei ole käytettävissä tai käyttö estettiin. Valitse paikallinen kansio, johon sinulla on käyttöoikeus."
+
+msgid "sandboxLocalTerminalNotice"
+msgstr "App Store -versio toimii hiekkalaatikossa eikä voi ladata paikallista kokoonpanoasi"

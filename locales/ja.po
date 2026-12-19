@@ -1,0 +1,362 @@
+# Japanese translation for OceanTerm
+msgid ""
+msgstr ""
+"Project-Id-Version: OceanTerm\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "localDirectory"
+msgstr "ローカルフォルダー"
+
+msgid "remoteDirectory"
+msgstr "リモートフォルダー"
+
+msgid "name"
+msgstr "名前"
+
+msgid "size"
+msgstr "サイズ"
+
+msgid "changed"
+msgstr "更新日時"
+
+msgid "action"
+msgstr "操作"
+
+msgid "local"
+msgstr "ローカル"
+
+msgid "remote"
+msgstr "リモート"
+
+msgid "progress"
+msgstr "進捗"
+
+msgid "status"
+msgstr "状態"
+
+msgid "result"
+msgstr "結果"
+
+msgid "refresh"
+msgstr "更新"
+
+msgid "transferTasks"
+msgstr "転送一覧"
+
+msgid "deviceName"
+msgstr "デバイス名"
+
+msgid "username"
+msgstr "ユーザー名"
+
+msgid "hostAddress"
+msgstr "ホストアドレス"
+
+msgid "port"
+msgstr "ポート"
+
+msgid "deviceGroup"
+msgstr "デバイスグループ"
+
+msgid "authMethod"
+msgstr "認証方式"
+
+msgid "passwordKey"
+msgstr "パスワード / 鍵"
+
+msgid "browse"
+msgstr "参照…"
+
+msgid "connect"
+msgstr "接続"
+
+msgid "save"
+msgstr "保存"
+
+msgid "cancel"
+msgstr "キャンセル"
+
+msgid "password"
+msgstr "パスワード"
+
+msgid "key"
+msgstr "鍵"
+
+msgid "selectKeyFile"
+msgstr "鍵ファイルを選択"
+
+msgid "failedToReadKeyFile"
+msgstr "鍵ファイルを読み込めませんでした。"
+
+msgid "keyContentCannotBeEmpty"
+msgstr "鍵の内容を入力してください。"
+
+msgid "loginNameCannotBeEmpty"
+msgstr "ユーザー名を入力してください。"
+
+msgid "hostAddressCannotBeEmpty"
+msgstr "ホストアドレスを入力してください。"
+
+msgid "invalidKeyFormat"
+msgstr "鍵の形式が正しくありません。-----BEGIN と -----END の行を含む秘密鍵を貼り付けてください。"
+
+msgid "devices"
+msgstr "デバイス"
+
+msgid "deviceList"
+msgstr "デバイス一覧"
+
+msgid "fileTransfer"
+msgstr "ファイル転送"
+
+msgid "download"
+msgstr "ダウンロード"
+
+msgid "upload"
+msgstr "アップロード"
+
+msgid "settings"
+msgstr "設定"
+
+msgid "language"
+msgstr "言語"
+
+msgid "chinese"
+msgstr "中国語"
+
+msgid "english"
+msgstr "英語"
+
+msgid "font"
+msgstr "フォント"
+
+msgid "fontSize"
+msgstr "フォントサイズ"
+
+msgid "basicConfig"
+msgstr "一般"
+
+msgid "oceanTerm"
+msgstr "OTerm"
+
+msgid "home"
+msgstr "ホーム"
+
+msgid "tab"
+msgstr "タブ"
+
+msgid "pending"
+msgstr "待機中"
+
+msgid "waiting"
+msgstr "順番待ち"
+
+msgid "processing"
+msgstr "処理中"
+
+msgid "transferring"
+msgstr "転送中"
+
+msgid "completed"
+msgstr "完了"
+
+msgid "failed"
+msgstr "失敗"
+
+msgid "success"
+msgstr "成功"
+
+msgid "transferFailed"
+msgstr "転送失敗"
+
+msgid "welcomeSlogan"
+msgstr "それでも、愛は残る"
+
+msgid "masterPasswordConfig"
+msgstr "マスターパスワードの設定"
+
+msgid "enterPassword"
+msgstr "パスワードを入力"
+
+msgid "confirmPassword"
+msgstr "パスワードを再入力"
+
+msgid "set"
+msgstr "設定"
+
+msgid "reset"
+msgstr "リセット"
+
+msgid "masterPasswordSet"
+msgstr "マスターパスワードは設定済みです。"
+
+msgid "passwordCannotBeEmpty"
+msgstr "パスワードを入力してください。"
+
+msgid "passwordsDoNotMatch"
+msgstr "パスワードが一致しません。"
+
+msgid "masterPasswordSetSuccessfully"
+msgstr "マスターパスワードを設定しました。"
+
+msgid "masterPasswordSavedSuccessfully"
+msgstr "マスターパスワードを保存しました。"
+
+msgid "masterPasswordResetSuccessfully"
+msgstr "マスターパスワードをリセットしました。"
+
+msgid "error"
+msgstr "エラー"
+
+msgid "setupMasterPassword"
+msgstr "マスターパスワードを設定"
+
+msgid "enterMasterPassword"
+msgstr "マスターパスワードを入力"
+
+msgid "ok"
+msgstr "OK"
+
+msgid "incorrectPasswordAttempts"
+msgstr "パスワードが正しくありません。あと %d 回試せます。"
+
+msgid "tooManyFailedAttempts"
+msgstr "試行回数の上限に達しました。アプリケーションを終了します。"
+
+msgid "searchHint"
+msgstr "検索"
+
+msgid "index"
+msgstr "番号"
+
+msgid "deviceNameHeader"
+msgstr "デバイス名"
+
+msgid "category"
+msgstr "カテゴリ"
+
+msgid "address"
+msgstr "アドレス"
+
+msgid "ip"
+msgstr "IP"
+
+msgid "authType"
+msgstr "認証方式"
+
+msgid "operation"
+msgstr "操作"
+
+msgid "open"
+msgstr "開く"
+
+msgid "delete"
+msgstr "削除"
+
+msgid "passwordAuth"
+msgstr "パスワード"
+
+msgid "keyAuth"
+msgstr "鍵"
+
+msgid "noAuth"
+msgstr "認証なし"
+
+msgid "incorrectPassword"
+msgstr "パスワードが正しくありません"
+
+msgid "masterPasswordWarning"
+msgstr "マスターパスワードは、ローカルに保存されたデータの暗号化に使用します。忘れるとデータにアクセスできなくなります。OT には復旧機能がありません。大切に保管してください。"
+
+msgid "addDevice"
+msgstr "デバイスを追加"
+
+msgid "add"
+msgstr "開く"
+
+msgid "copy"
+msgstr "コピー"
+
+msgid "paste"
+msgstr "貼り付け"
+
+msgid "horizontalSplit"
+msgstr "上下に分割"
+
+msgid "verticalSplit"
+msgstr "左右に分割"
+
+msgid "closePanel"
+msgstr "ペインを閉じる"
+
+msgid "localConnection"
+msgstr "ローカル接続"
+
+msgid "theme"
+msgstr "テーマ"
+
+msgid "themeOceanDark"
+msgstr "オーシャン（ダーク）"
+
+msgid "themeOceanLight"
+msgstr "オーシャン（ライト）"
+
+msgid "themeSolarizedDark"
+msgstr "Solarized（ダーク）"
+
+msgid "themeDracula"
+msgstr "Dracula"
+
+msgid "themeClassicDark"
+msgstr "クラシック（ダーク）"
+
+msgid "searchPlaceholder"
+msgstr "名前、アドレス、グループで検索…"
+
+msgid "noDevices"
+msgstr "デバイスがありません。＋をクリックして追加してください。"
+
+msgid "noSearchResults"
+msgstr "一致するデバイスがありません"
+
+msgid "deviceCount"
+msgstr "デバイス数：%d"
+
+msgid "deviceCountFiltered"
+msgstr "検索結果：%d 件 / 全 %d 件"
+
+msgid "followSystem"
+msgstr "システムの言語を使用"
+
+msgid "languageRestartHint"
+msgstr "すべてのウィンドウに言語を適用するには、OceanTerm を再起動してください。"
+
+msgid "selectFont"
+msgstr "フォントを選択…"
+
+msgid "selectMonospaceFont"
+msgstr "等幅フォントを選択"
+
+msgid "preview"
+msgstr "プレビュー"
+
+msgid "confirmDeleteDevice"
+msgstr "デバイス「%s」を削除しますか？"
+
+msgid "chooseLocalFolder"
+msgstr "ローカルフォルダーを選択…"
+
+msgid "folderAccessFailed"
+msgstr "このフォルダーへのアクセス許可を保存できませんでした。"
+
+msgid "folderRestoreFailed"
+msgstr "一部のフォルダーへのアクセス許可を復元できませんでした。ファイル転送ウィンドウでフォルダーを選択し直してください。"
+
+msgid "folderOpenFailed"
+msgstr "このフォルダーは利用できないか、アクセスが拒否されました。アクセス可能なローカルフォルダーを選択してください。"
+
+msgid "sandboxLocalTerminalNotice"
+msgstr "App Store版はサンドボックス内で動作するため、ローカル設定を読み込めません"

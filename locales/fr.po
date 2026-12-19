@@ -1,0 +1,362 @@
+# French translation for OceanTerm
+msgid ""
+msgstr ""
+"Project-Id-Version: OceanTerm\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "localDirectory"
+msgstr "Dossier local"
+
+msgid "remoteDirectory"
+msgstr "Dossier distant"
+
+msgid "name"
+msgstr "Nom"
+
+msgid "size"
+msgstr "Taille"
+
+msgid "changed"
+msgstr "Dernière modification"
+
+msgid "action"
+msgstr "Action"
+
+msgid "local"
+msgstr "Local"
+
+msgid "remote"
+msgstr "Distant"
+
+msgid "progress"
+msgstr "Progression"
+
+msgid "status"
+msgstr "État"
+
+msgid "result"
+msgstr "Résultat"
+
+msgid "refresh"
+msgstr "Actualiser"
+
+msgid "transferTasks"
+msgstr "Transferts"
+
+msgid "deviceName"
+msgstr "Nom de l’appareil"
+
+msgid "username"
+msgstr "Nom d’utilisateur"
+
+msgid "hostAddress"
+msgstr "Adresse de l’hôte"
+
+msgid "port"
+msgstr "Port"
+
+msgid "deviceGroup"
+msgstr "Groupe d’appareils"
+
+msgid "authMethod"
+msgstr "Méthode d’authentification"
+
+msgid "passwordKey"
+msgstr "Mot de passe / Clé"
+
+msgid "browse"
+msgstr "Parcourir…"
+
+msgid "connect"
+msgstr "Se connecter"
+
+msgid "save"
+msgstr "Enregistrer"
+
+msgid "cancel"
+msgstr "Annuler"
+
+msgid "password"
+msgstr "Mot de passe"
+
+msgid "key"
+msgstr "Clé"
+
+msgid "selectKeyFile"
+msgstr "Choisir un fichier de clé"
+
+msgid "failedToReadKeyFile"
+msgstr "Impossible de lire le fichier de clé."
+
+msgid "keyContentCannotBeEmpty"
+msgstr "Veuillez saisir une clé."
+
+msgid "loginNameCannotBeEmpty"
+msgstr "Veuillez saisir un nom d’utilisateur."
+
+msgid "hostAddressCannotBeEmpty"
+msgstr "Veuillez saisir l’adresse de l’hôte."
+
+msgid "invalidKeyFormat"
+msgstr "Format de clé non valide. Collez une clé privée contenant les lignes -----BEGIN et -----END."
+
+msgid "devices"
+msgstr "Appareils"
+
+msgid "deviceList"
+msgstr "Liste des appareils"
+
+msgid "fileTransfer"
+msgstr "Transfert de fichiers"
+
+msgid "download"
+msgstr "Télécharger"
+
+msgid "upload"
+msgstr "Envoyer"
+
+msgid "settings"
+msgstr "Paramètres"
+
+msgid "language"
+msgstr "Langue"
+
+msgid "chinese"
+msgstr "Chinois"
+
+msgid "english"
+msgstr "Anglais"
+
+msgid "font"
+msgstr "Police"
+
+msgid "fontSize"
+msgstr "Taille de la police"
+
+msgid "basicConfig"
+msgstr "Général"
+
+msgid "oceanTerm"
+msgstr "OTerm"
+
+msgid "home"
+msgstr "Accueil"
+
+msgid "tab"
+msgstr "Onglet"
+
+msgid "pending"
+msgstr "En attente"
+
+msgid "waiting"
+msgstr "En file d’attente"
+
+msgid "processing"
+msgstr "Traitement en cours"
+
+msgid "transferring"
+msgstr "Transfert en cours"
+
+msgid "completed"
+msgstr "Terminé"
+
+msgid "failed"
+msgstr "Échec"
+
+msgid "success"
+msgstr "Réussi"
+
+msgid "transferFailed"
+msgstr "Échec du transfert"
+
+msgid "welcomeSlogan"
+msgstr "Et pourtant, l’amour demeure"
+
+msgid "masterPasswordConfig"
+msgstr "Configuration du mot de passe principal"
+
+msgid "enterPassword"
+msgstr "Saisir le mot de passe"
+
+msgid "confirmPassword"
+msgstr "Confirmer le mot de passe"
+
+msgid "set"
+msgstr "Définir"
+
+msgid "reset"
+msgstr "Réinitialiser"
+
+msgid "masterPasswordSet"
+msgstr "Le mot de passe principal est défini."
+
+msgid "passwordCannotBeEmpty"
+msgstr "Veuillez saisir un mot de passe."
+
+msgid "passwordsDoNotMatch"
+msgstr "Les mots de passe ne correspondent pas."
+
+msgid "masterPasswordSetSuccessfully"
+msgstr "Le mot de passe principal a été défini."
+
+msgid "masterPasswordSavedSuccessfully"
+msgstr "Le mot de passe principal a été enregistré."
+
+msgid "masterPasswordResetSuccessfully"
+msgstr "Le mot de passe principal a été réinitialisé."
+
+msgid "error"
+msgstr "Erreur"
+
+msgid "setupMasterPassword"
+msgstr "Définir le mot de passe principal"
+
+msgid "enterMasterPassword"
+msgstr "Saisir le mot de passe principal"
+
+msgid "ok"
+msgstr "OK"
+
+msgid "incorrectPasswordAttempts"
+msgstr "Mot de passe incorrect. Tentatives restantes : %d"
+
+msgid "tooManyFailedAttempts"
+msgstr "Trop de tentatives infructueuses. L’application va se fermer."
+
+msgid "searchHint"
+msgstr "Rechercher"
+
+msgid "index"
+msgstr "N°"
+
+msgid "deviceNameHeader"
+msgstr "Nom de l’appareil"
+
+msgid "category"
+msgstr "Catégorie"
+
+msgid "address"
+msgstr "Adresse"
+
+msgid "ip"
+msgstr "IP"
+
+msgid "authType"
+msgstr "Authentification"
+
+msgid "operation"
+msgstr "Action"
+
+msgid "open"
+msgstr "Ouvrir"
+
+msgid "delete"
+msgstr "Supprimer"
+
+msgid "passwordAuth"
+msgstr "Mot de passe"
+
+msgid "keyAuth"
+msgstr "Clé"
+
+msgid "noAuth"
+msgstr "Sans authentification"
+
+msgid "incorrectPassword"
+msgstr "Mot de passe incorrect"
+
+msgid "masterPasswordWarning"
+msgstr "Le mot de passe principal chiffre les données stockées localement. Si vous le perdez, ces données seront inaccessibles. OT ne propose aucun outil de récupération. Conservez-le en lieu sûr."
+
+msgid "addDevice"
+msgstr "Ajouter un appareil"
+
+msgid "add"
+msgstr "Ouvrir"
+
+msgid "copy"
+msgstr "Copier"
+
+msgid "paste"
+msgstr "Coller"
+
+msgid "horizontalSplit"
+msgstr "Scinder horizontalement"
+
+msgid "verticalSplit"
+msgstr "Scinder verticalement"
+
+msgid "closePanel"
+msgstr "Fermer le volet"
+
+msgid "localConnection"
+msgstr "Connexion locale"
+
+msgid "theme"
+msgstr "Thème"
+
+msgid "themeOceanDark"
+msgstr "Océan sombre"
+
+msgid "themeOceanLight"
+msgstr "Océan clair"
+
+msgid "themeSolarizedDark"
+msgstr "Solarized sombre"
+
+msgid "themeDracula"
+msgstr "Dracula"
+
+msgid "themeClassicDark"
+msgstr "Classique sombre"
+
+msgid "searchPlaceholder"
+msgstr "Rechercher par nom, adresse ou groupe…"
+
+msgid "noDevices"
+msgstr "Aucun appareil. Cliquez sur + pour en ajouter un."
+
+msgid "noSearchResults"
+msgstr "Aucun appareil correspondant"
+
+msgid "deviceCount"
+msgstr "Nombre d’appareils : %d"
+
+msgid "deviceCountFiltered"
+msgstr "Appareils trouvés : %d sur %d"
+
+msgid "followSystem"
+msgstr "Langue du système"
+
+msgid "languageRestartHint"
+msgstr "Redémarrez OceanTerm pour appliquer la langue à toutes les fenêtres."
+
+msgid "selectFont"
+msgstr "Choisir une police…"
+
+msgid "selectMonospaceFont"
+msgstr "Choisir une police à chasse fixe"
+
+msgid "preview"
+msgstr "Aperçu"
+
+msgid "confirmDeleteDevice"
+msgstr "Supprimer l’appareil « %s » ?"
+
+msgid "chooseLocalFolder"
+msgstr "Choisir un dossier local…"
+
+msgid "folderAccessFailed"
+msgstr "Impossible d’enregistrer l’autorisation d’accès à ce dossier."
+
+msgid "folderRestoreFailed"
+msgstr "Certaines autorisations d’accès n’ont pas pu être restaurées. Sélectionnez à nouveau les dossiers dans la fenêtre de transfert de fichiers."
+
+msgid "folderOpenFailed"
+msgstr "Ce dossier est indisponible ou l’accès a été refusé. Choisissez un dossier local accessible."
+
+msgid "sandboxLocalTerminalNotice"
+msgstr "La version App Store s'exécute dans un sandbox et ne peut pas charger votre configuration locale"

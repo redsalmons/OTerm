@@ -1,0 +1,362 @@
+# Traditional Chinese translation for OceanTerm
+msgid ""
+msgstr ""
+"Project-Id-Version: OceanTerm\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "localDirectory"
+msgstr "本機目錄"
+
+msgid "remoteDirectory"
+msgstr "遠端目錄"
+
+msgid "name"
+msgstr "名稱"
+
+msgid "size"
+msgstr "大小"
+
+msgid "changed"
+msgstr "修改時間"
+
+msgid "action"
+msgstr "動作"
+
+msgid "local"
+msgstr "本機"
+
+msgid "remote"
+msgstr "遠端"
+
+msgid "progress"
+msgstr "進度"
+
+msgid "status"
+msgstr "狀態"
+
+msgid "result"
+msgstr "結果"
+
+msgid "refresh"
+msgstr "重新整理"
+
+msgid "transferTasks"
+msgstr "傳輸工作"
+
+msgid "deviceName"
+msgstr "裝置名稱"
+
+msgid "username"
+msgstr "使用者名稱"
+
+msgid "hostAddress"
+msgstr "主機位址"
+
+msgid "port"
+msgstr "連接埠"
+
+msgid "deviceGroup"
+msgstr "裝置群組"
+
+msgid "authMethod"
+msgstr "驗證方式"
+
+msgid "passwordKey"
+msgstr "密碼／金鑰"
+
+msgid "browse"
+msgstr "瀏覽…"
+
+msgid "connect"
+msgstr "連線"
+
+msgid "save"
+msgstr "儲存"
+
+msgid "cancel"
+msgstr "取消"
+
+msgid "password"
+msgstr "密碼"
+
+msgid "key"
+msgstr "金鑰"
+
+msgid "selectKeyFile"
+msgstr "選擇金鑰檔案"
+
+msgid "failedToReadKeyFile"
+msgstr "無法讀取金鑰檔案。"
+
+msgid "keyContentCannotBeEmpty"
+msgstr "請輸入金鑰內容。"
+
+msgid "loginNameCannotBeEmpty"
+msgstr "請輸入使用者名稱。"
+
+msgid "hostAddressCannotBeEmpty"
+msgstr "請輸入主機位址。"
+
+msgid "invalidKeyFormat"
+msgstr "金鑰格式無效。請貼上包含 -----BEGIN 和 -----END 標記的私密金鑰。"
+
+msgid "devices"
+msgstr "裝置"
+
+msgid "deviceList"
+msgstr "裝置清單"
+
+msgid "fileTransfer"
+msgstr "檔案傳輸"
+
+msgid "download"
+msgstr "下載"
+
+msgid "upload"
+msgstr "上傳"
+
+msgid "settings"
+msgstr "設定"
+
+msgid "language"
+msgstr "語言"
+
+msgid "chinese"
+msgstr "中文"
+
+msgid "english"
+msgstr "英文"
+
+msgid "font"
+msgstr "字型"
+
+msgid "fontSize"
+msgstr "字型大小"
+
+msgid "basicConfig"
+msgstr "一般"
+
+msgid "oceanTerm"
+msgstr "OTerm"
+
+msgid "home"
+msgstr "首頁"
+
+msgid "tab"
+msgstr "分頁"
+
+msgid "pending"
+msgstr "待處理"
+
+msgid "waiting"
+msgstr "等候中"
+
+msgid "processing"
+msgstr "處理中"
+
+msgid "transferring"
+msgstr "傳輸中"
+
+msgid "completed"
+msgstr "已完成"
+
+msgid "failed"
+msgstr "失敗"
+
+msgid "success"
+msgstr "成功"
+
+msgid "transferFailed"
+msgstr "傳輸失敗"
+
+msgid "welcomeSlogan"
+msgstr "然而，愛依然存在"
+
+msgid "masterPasswordConfig"
+msgstr "主密碼設定"
+
+msgid "enterPassword"
+msgstr "輸入密碼"
+
+msgid "confirmPassword"
+msgstr "確認密碼"
+
+msgid "set"
+msgstr "設定"
+
+msgid "reset"
+msgstr "重設"
+
+msgid "masterPasswordSet"
+msgstr "已設定主密碼"
+
+msgid "passwordCannotBeEmpty"
+msgstr "請輸入密碼。"
+
+msgid "passwordsDoNotMatch"
+msgstr "兩次輸入的密碼不一致。"
+
+msgid "masterPasswordSetSuccessfully"
+msgstr "主密碼設定成功"
+
+msgid "masterPasswordSavedSuccessfully"
+msgstr "主密碼儲存成功"
+
+msgid "masterPasswordResetSuccessfully"
+msgstr "主密碼重設成功"
+
+msgid "error"
+msgstr "錯誤"
+
+msgid "setupMasterPassword"
+msgstr "設定主密碼"
+
+msgid "enterMasterPassword"
+msgstr "輸入主密碼"
+
+msgid "ok"
+msgstr "確定"
+
+msgid "incorrectPasswordAttempts"
+msgstr "密碼錯誤，還可嘗試 %d 次。"
+
+msgid "tooManyFailedAttempts"
+msgstr "嘗試次數過多，應用程式即將結束。"
+
+msgid "searchHint"
+msgstr "搜尋"
+
+msgid "index"
+msgstr "編號"
+
+msgid "deviceNameHeader"
+msgstr "裝置名稱"
+
+msgid "category"
+msgstr "分類"
+
+msgid "address"
+msgstr "位址"
+
+msgid "ip"
+msgstr "IP"
+
+msgid "authType"
+msgstr "驗證方式"
+
+msgid "operation"
+msgstr "操作"
+
+msgid "open"
+msgstr "開啟"
+
+msgid "delete"
+msgstr "刪除"
+
+msgid "passwordAuth"
+msgstr "密碼"
+
+msgid "keyAuth"
+msgstr "金鑰"
+
+msgid "noAuth"
+msgstr "不需驗證"
+
+msgid "incorrectPassword"
+msgstr "密碼錯誤"
+
+msgid "masterPasswordWarning"
+msgstr "主密碼用於加密儲存在本機的資料。如果遺失，將無法存取這些資料。OT 不提供任何復原工具，請妥善保管。"
+
+msgid "addDevice"
+msgstr "新增裝置"
+
+msgid "add"
+msgstr "開啟"
+
+msgid "copy"
+msgstr "複製"
+
+msgid "paste"
+msgstr "貼上"
+
+msgid "horizontalSplit"
+msgstr "上下分割"
+
+msgid "verticalSplit"
+msgstr "左右分割"
+
+msgid "closePanel"
+msgstr "關閉面板"
+
+msgid "localConnection"
+msgstr "本機連線"
+
+msgid "theme"
+msgstr "佈景主題"
+
+msgid "themeOceanDark"
+msgstr "海洋深色"
+
+msgid "themeOceanLight"
+msgstr "海洋淺色"
+
+msgid "themeSolarizedDark"
+msgstr "Solarized 深色"
+
+msgid "themeDracula"
+msgstr "Dracula"
+
+msgid "themeClassicDark"
+msgstr "經典深色"
+
+msgid "searchPlaceholder"
+msgstr "搜尋名稱、位址或群組…"
+
+msgid "noDevices"
+msgstr "尚無裝置，請按 + 新增"
+
+msgid "noSearchResults"
+msgstr "找不到符合的裝置"
+
+msgid "deviceCount"
+msgstr "共 %d 個裝置"
+
+msgid "deviceCountFiltered"
+msgstr "符合 %d 個，共 %d 個"
+
+msgid "followSystem"
+msgstr "跟隨系統"
+
+msgid "languageRestartHint"
+msgstr "重新啟動 OceanTerm 後，所有視窗將使用所選語言。"
+
+msgid "selectFont"
+msgstr "選擇字型…"
+
+msgid "selectMonospaceFont"
+msgstr "選擇等寬字型"
+
+msgid "preview"
+msgstr "預覽"
+
+msgid "confirmDeleteDevice"
+msgstr "要刪除裝置「%s」嗎？"
+
+msgid "chooseLocalFolder"
+msgstr "選擇本機資料夾…"
+
+msgid "folderAccessFailed"
+msgstr "無法儲存此資料夾的存取授權。"
+
+msgid "folderRestoreFailed"
+msgstr "無法還原部分資料夾的存取授權，請在檔案傳輸視窗中重新選擇。"
+
+msgid "folderOpenFailed"
+msgstr "此資料夾無法使用或沒有存取權限，請選擇可存取的本機資料夾。"
+
+msgid "sandboxLocalTerminalNotice"
+msgstr "App Store 版本運行在沙盒中，無法載入您的本地配置"

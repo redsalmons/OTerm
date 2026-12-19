@@ -342,7 +342,40 @@ msgid "noSearchResults"
 msgstr "No matching devices"
 
 msgid "deviceCount"
-msgstr "%d device(s) total"
+msgstr "Total devices: %d"
 
 msgid "deviceCountFiltered"
 msgstr "Matched %d / %d total"
+
+msgid "followSystem"
+msgstr "Follow system"
+
+msgid "languageRestartHint"
+msgstr "Restart OceanTerm to apply the language to all windows."
+
+msgid "selectFont"
+msgstr "Select font…"
+
+msgid "selectMonospaceFont"
+msgstr "Select a monospace font"
+
+msgid "preview"
+msgstr "Preview"
+
+msgid "confirmDeleteDevice"
+msgstr "Delete device “%s”?"
+
+msgid "chooseLocalFolder"
+msgstr "Choose local folder…"
+
+msgid "folderAccessFailed"
+msgstr "Could not save access to this folder."
+
+msgid "folderRestoreFailed"
+msgstr "Some folder permissions could not be restored. Select the folders again in File Transfer."
+
+msgid "folderOpenFailed"
+msgstr "This folder is unavailable or access was denied. Choose an accessible local folder."
+
+msgid "sandboxLocalTerminalNotice"
+msgstr "The App Store version runs in a sandbox and cannot load your local configuration"

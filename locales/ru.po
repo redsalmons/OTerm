@@ -1,0 +1,362 @@
+# Russian translation for OceanTerm
+msgid ""
+msgstr ""
+"Project-Id-Version: OceanTerm\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "localDirectory"
+msgstr "Локальная папка"
+
+msgid "remoteDirectory"
+msgstr "Удалённая папка"
+
+msgid "name"
+msgstr "Имя"
+
+msgid "size"
+msgstr "Размер"
+
+msgid "changed"
+msgstr "Дата изменения"
+
+msgid "action"
+msgstr "Действие"
+
+msgid "local"
+msgstr "Локально"
+
+msgid "remote"
+msgstr "На сервере"
+
+msgid "progress"
+msgstr "Ход выполнения"
+
+msgid "status"
+msgstr "Состояние"
+
+msgid "result"
+msgstr "Результат"
+
+msgid "refresh"
+msgstr "Обновить"
+
+msgid "transferTasks"
+msgstr "Передача файлов"
+
+msgid "deviceName"
+msgstr "Имя устройства"
+
+msgid "username"
+msgstr "Имя пользователя"
+
+msgid "hostAddress"
+msgstr "Адрес сервера"
+
+msgid "port"
+msgstr "Порт"
+
+msgid "deviceGroup"
+msgstr "Группа устройств"
+
+msgid "authMethod"
+msgstr "Способ аутентификации"
+
+msgid "passwordKey"
+msgstr "Пароль / Ключ"
+
+msgid "browse"
+msgstr "Обзор…"
+
+msgid "connect"
+msgstr "Подключиться"
+
+msgid "save"
+msgstr "Сохранить"
+
+msgid "cancel"
+msgstr "Отмена"
+
+msgid "password"
+msgstr "Пароль"
+
+msgid "key"
+msgstr "Ключ"
+
+msgid "selectKeyFile"
+msgstr "Выбор файла ключа"
+
+msgid "failedToReadKeyFile"
+msgstr "Не удалось прочитать файл ключа."
+
+msgid "keyContentCannotBeEmpty"
+msgstr "Введите содержимое ключа."
+
+msgid "loginNameCannotBeEmpty"
+msgstr "Введите имя пользователя."
+
+msgid "hostAddressCannotBeEmpty"
+msgstr "Введите адрес сервера."
+
+msgid "invalidKeyFormat"
+msgstr "Неверный формат ключа. Вставьте закрытый ключ со строками -----BEGIN и -----END."
+
+msgid "devices"
+msgstr "Устройства"
+
+msgid "deviceList"
+msgstr "Список устройств"
+
+msgid "fileTransfer"
+msgstr "Передача файлов"
+
+msgid "download"
+msgstr "Скачать"
+
+msgid "upload"
+msgstr "Отправить"
+
+msgid "settings"
+msgstr "Настройки"
+
+msgid "language"
+msgstr "Язык"
+
+msgid "chinese"
+msgstr "Китайский"
+
+msgid "english"
+msgstr "Английский"
+
+msgid "font"
+msgstr "Шрифт"
+
+msgid "fontSize"
+msgstr "Размер шрифта"
+
+msgid "basicConfig"
+msgstr "Основные"
+
+msgid "oceanTerm"
+msgstr "OTerm"
+
+msgid "home"
+msgstr "Главная"
+
+msgid "tab"
+msgstr "Вкладка"
+
+msgid "pending"
+msgstr "Ожидает"
+
+msgid "waiting"
+msgstr "В очереди"
+
+msgid "processing"
+msgstr "Обработка"
+
+msgid "transferring"
+msgstr "Передача"
+
+msgid "completed"
+msgstr "Завершено"
+
+msgid "failed"
+msgstr "Не удалось"
+
+msgid "success"
+msgstr "Успешно"
+
+msgid "transferFailed"
+msgstr "Ошибка передачи"
+
+msgid "welcomeSlogan"
+msgstr "И всё же любовь остаётся"
+
+msgid "masterPasswordConfig"
+msgstr "Настройка мастер-пароля"
+
+msgid "enterPassword"
+msgstr "Введите пароль"
+
+msgid "confirmPassword"
+msgstr "Подтвердите пароль"
+
+msgid "set"
+msgstr "Задать"
+
+msgid "reset"
+msgstr "Сбросить"
+
+msgid "masterPasswordSet"
+msgstr "Мастер-пароль задан."
+
+msgid "passwordCannotBeEmpty"
+msgstr "Введите пароль."
+
+msgid "passwordsDoNotMatch"
+msgstr "Пароли не совпадают."
+
+msgid "masterPasswordSetSuccessfully"
+msgstr "Мастер-пароль успешно задан."
+
+msgid "masterPasswordSavedSuccessfully"
+msgstr "Мастер-пароль сохранён."
+
+msgid "masterPasswordResetSuccessfully"
+msgstr "Мастер-пароль сброшен."
+
+msgid "error"
+msgstr "Ошибка"
+
+msgid "setupMasterPassword"
+msgstr "Задать мастер-пароль"
+
+msgid "enterMasterPassword"
+msgstr "Введите мастер-пароль"
+
+msgid "ok"
+msgstr "ОК"
+
+msgid "incorrectPasswordAttempts"
+msgstr "Неверный пароль. Осталось попыток: %d"
+
+msgid "tooManyFailedAttempts"
+msgstr "Слишком много неудачных попыток. Приложение будет закрыто."
+
+msgid "searchHint"
+msgstr "Поиск"
+
+msgid "index"
+msgstr "№"
+
+msgid "deviceNameHeader"
+msgstr "Имя устройства"
+
+msgid "category"
+msgstr "Категория"
+
+msgid "address"
+msgstr "Адрес"
+
+msgid "ip"
+msgstr "IP"
+
+msgid "authType"
+msgstr "Аутентификация"
+
+msgid "operation"
+msgstr "Действие"
+
+msgid "open"
+msgstr "Открыть"
+
+msgid "delete"
+msgstr "Удалить"
+
+msgid "passwordAuth"
+msgstr "Пароль"
+
+msgid "keyAuth"
+msgstr "Ключ"
+
+msgid "noAuth"
+msgstr "Без аутентификации"
+
+msgid "incorrectPassword"
+msgstr "Неверный пароль"
+
+msgid "masterPasswordWarning"
+msgstr "Мастер-пароль используется для шифрования локальных данных. Если вы его потеряете, доступ к данным будет утрачен. В OT нет средств восстановления. Храните пароль в надёжном месте."
+
+msgid "addDevice"
+msgstr "Добавить устройство"
+
+msgid "add"
+msgstr "Открыть"
+
+msgid "copy"
+msgstr "Копировать"
+
+msgid "paste"
+msgstr "Вставить"
+
+msgid "horizontalSplit"
+msgstr "Разделить по горизонтали"
+
+msgid "verticalSplit"
+msgstr "Разделить по вертикали"
+
+msgid "closePanel"
+msgstr "Закрыть панель"
+
+msgid "localConnection"
+msgstr "Локальное подключение"
+
+msgid "theme"
+msgstr "Тема"
+
+msgid "themeOceanDark"
+msgstr "Океан — тёмная"
+
+msgid "themeOceanLight"
+msgstr "Океан — светлая"
+
+msgid "themeSolarizedDark"
+msgstr "Solarized — тёмная"
+
+msgid "themeDracula"
+msgstr "Dracula"
+
+msgid "themeClassicDark"
+msgstr "Классическая тёмная"
+
+msgid "searchPlaceholder"
+msgstr "Поиск по имени, адресу или группе…"
+
+msgid "noDevices"
+msgstr "Устройств пока нет. Нажмите +, чтобы добавить."
+
+msgid "noSearchResults"
+msgstr "Устройства не найдены"
+
+msgid "deviceCount"
+msgstr "Всего устройств: %d"
+
+msgid "deviceCountFiltered"
+msgstr "Найдено: %d из %d"
+
+msgid "followSystem"
+msgstr "Язык системы"
+
+msgid "languageRestartHint"
+msgstr "Перезапустите OceanTerm, чтобы изменить язык во всех окнах."
+
+msgid "selectFont"
+msgstr "Выбрать шрифт…"
+
+msgid "selectMonospaceFont"
+msgstr "Выбор моноширинного шрифта"
+
+msgid "preview"
+msgstr "Предпросмотр"
+
+msgid "confirmDeleteDevice"
+msgstr "Удалить устройство «%s»?"
+
+msgid "chooseLocalFolder"
+msgstr "Выбрать локальную папку…"
+
+msgid "folderAccessFailed"
+msgstr "Не удалось сохранить разрешение на доступ к этой папке."
+
+msgid "folderRestoreFailed"
+msgstr "Не удалось восстановить некоторые разрешения на доступ. Выберите папки заново в окне передачи файлов."
+
+msgid "folderOpenFailed"
+msgstr "Папка недоступна или в доступе отказано. Выберите доступную локальную папку."
+
+msgid "sandboxLocalTerminalNotice"
+msgstr "Версия из App Store работает в песочнице и не может загрузить вашу локальную конфигурацию"

@@ -17,6 +17,36 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "followSystem"
+msgstr "跟随系统"
+
+msgid "languageRestartHint"
+msgstr "重启 OceanTerm 后，所有窗口将使用所选语言。"
+
+msgid "selectFont"
+msgstr "选择字体…"
+
+msgid "selectMonospaceFont"
+msgstr "选择等宽字体"
+
+msgid "preview"
+msgstr "预览"
+
+msgid "confirmDeleteDevice"
+msgstr "删除设备“%s”？"
+
+msgid "chooseLocalFolder"
+msgstr "选择本地文件夹…"
+
+msgid "folderAccessFailed"
+msgstr "无法保存此文件夹的访问授权。"
+
+msgid "folderRestoreFailed"
+msgstr "部分文件夹的访问授权无法恢复，请在文件传输窗口中重新选择。"
+
+msgid "folderOpenFailed"
+msgstr "此文件夹不可用或没有访问权限，请选择可访问的本地文件夹。"
+
 # FileTransferDialog
 msgid "localDirectory"
 msgstr "本地目录"
@@ -346,3 +376,6 @@ msgstr "共 %d 台设备"
 
 msgid "deviceCountFiltered"
 msgstr "匹配 %d / 共 %d 台设备"
+
+msgid "sandboxLocalTerminalNotice"
+msgstr "App Store 版本运行在沙盒中，无法加载您的本地配置"
