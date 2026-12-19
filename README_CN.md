@@ -39,7 +39,7 @@ cmake --build . --config Release
 
 ```bash
 # 安装依赖
-sudo apt-get install libwxgtk3.0-gtk3-dev libvterm-dev cmake build-essential
+sudo apt-get install libwxgtk3.2-dev libgtk-3-dev libvterm-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core fonts-noto-cjk cmake build-essential
 
 # 编译项目
 mkdir build

@@ -29,6 +29,9 @@ public:
     void ApplyPaletteColours();
 
 private:
+    void CreateControls();
+    void LayoutControls();
+    void ToggleMaximize();
     void OnPaint(wxPaintEvent& event);
     void OnEraseBackground(wxEraseEvent& event);
     void OnLeftDown(wxMouseEvent& event);
@@ -63,12 +66,12 @@ private:
     wxStaticText* m_titleText;
     wxSimplebook* m_notebook;
     wxBoxSizer* m_sizer;
-    wxSizerItem* m_leftMarginSpacer;
+    wxSizerItem* m_leftMarginSpacer = nullptr;
     wxBoxSizer* m_tabContainer;
     wxButton* m_drawerButton;
-    wxButton* m_minimizeButton;
-    wxButton* m_maximizeButton;
-    wxButton* m_closeButton;
+    wxButton* m_minimizeButton = nullptr;
+    wxButton* m_maximizeButton = nullptr;
+    wxButton* m_closeButton = nullptr;
     wxButton* m_newTabButton;
     std::vector<ConnectInfo*> m_tabs;
     std::vector<int> m_overflowIndices;

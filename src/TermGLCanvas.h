@@ -256,7 +256,7 @@ public:
 
     int m_charHeight; // Actual character rendering height from FontAtlas
 
-    int m_cellWidth;  // Cached cell width (calculated from font size)
+    float m_cellWidth; // Keep fractional advances until final pixel placement.
 
     int m_cellHeight; // Cached cell height (calculated from char height)
 

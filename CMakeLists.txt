@@ -84,9 +84,9 @@ if(WIN32)
     find_package(nlohmann_json CONFIG REQUIRED)
     find_package(libuv CONFIG REQUIRED)
     find_package(Libssh2 CONFIG REQUIRED)
-    find_package(wxWidgets CONFIG REQUIRED COMPONENTS core base gl net)
+    find_package(wxWidgets CONFIG REQUIRED COMPONENTS core base gl net html)
 
-    add_executable(OceanTerm WIN32 ${SOURCES})
+    add_executable(OceanTerm WIN32 ${SOURCES} src/font/DirectWriteRenderer.cpp)
 
     target_include_directories(OceanTerm PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -115,6 +115,7 @@ if(WIN32)
         $<IF:$<TARGET_EXISTS:libuv::uv_a>,libuv::uv_a,libuv::uv>
         libssh2::libssh2
         ${VTERM_LIB}
+        dwrite
         ws2_32
         crypt32
         comctl32
@@ -123,6 +124,7 @@ if(WIN32)
         wx::base
         wx::gl
         wx::net
+        wx::html
         OpenGL::GL
         OpenSSL::Crypto
     )
@@ -155,17 +157,23 @@ else()
 
     if(APPLE)
         list(APPEND SOURCES
+            src/font/CoreTextRenderer.mm
             src/MacTitleBar.mm
             src/MacKeyMonitor.mm
             src/MacIMEProxy.mm
             src/MacFolderAccess.mm
         )
+    else()
+        find_package(Freetype REQUIRED)
+        find_package(Fontconfig REQUIRED)
+        pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+        list(APPEND SOURCES src/font/FreeTypeRenderer.cpp)
     endif()
 
     add_executable(OceanTerm ${SOURCES})
 
     if(APPLE)
-        set_source_files_properties(src/MacFolderAccess.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        set_source_files_properties(src/MacFolderAccess.mm src/font/CoreTextRenderer.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
         set_source_files_properties(src/MacTitleBar.mm src/MacKeyMonitor.mm src/MacIMEProxy.mm PROPERTIES COMPILE_FLAGS "-x objective-c++")
     endif()
 
@@ -196,6 +204,8 @@ else()
             "LINKER:-framework,Carbon"
             "LINKER:-framework,IOKit"
             "LINKER:-framework,CoreFoundation"
+            "LINKER:-framework,CoreText"
+            "LINKER:-framework,CoreGraphics"
             "LINKER:-framework,AppKit"
             "LINKER:-framework,Security"
         )
@@ -209,7 +219,9 @@ else()
             VERBATIM
         )
     elseif(UNIX)
-        target_link_libraries(OceanTerm PRIVATE pthread)
+        separate_arguments(WX_LIBS_LIST NATIVE_COMMAND "${WX_LIBS}")
+        target_link_libraries(OceanTerm PRIVATE ${WX_LIBS_LIST} pthread Freetype::Freetype
+            Fontconfig::Fontconfig PkgConfig::GTK3)
     endif()
 
     if(nlohmann_json_FOUND)

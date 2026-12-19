@@ -1,6 +1,7 @@
 #ifndef FONT_ATLAS_H
 #define FONT_ATLAS_H
 
+#include "font/IFontRenderer.h"
 #include <wx/wx.h>
 #include <unordered_map>
 #include <string>
@@ -34,6 +35,8 @@ public:
     int GetFontSize() const;
     int GetCharHeight() const; // Get actual character rendering height
     int GetBaseline() const { return m_baseline; }
+    float GetCellWidth() const { return m_metrics.cellWidth; }
+    int GetLineHeight() const { return m_metrics.lineHeight; }
     float GetRasterScale() const { return m_rasterScale; }
     
 private:
@@ -42,8 +45,7 @@ private:
     bool FindFreeSpace(int charWidth, int charHeight, int& outX, int& outY);
     void EvictLRU(int requiredWidth, int requiredHeight);
     void UpdateTexture(int x, int y, int width, int height, const unsigned char* data);
-    bool UploadGlyph(char32_t charCode, int style, int bitmapWidth, int bitmapHeight,
-                     int advance, float bearingX, float bearingY, const unsigned char* rgba);
+    bool UploadGlyph(char32_t charCode, int style, const GlyphBitmap& bitmap);
     
     unsigned int m_textureID;
     int m_textureWidth;
@@ -52,7 +54,8 @@ private:
     int m_charHeight; // Actual character rendering height
     int m_baseline = 0; // Distance from the cell top to the shared text baseline
     float m_rasterScale = 1.0f; // Bitmap pixels per terminal coordinate unit
-    wxFont m_fonts[4]; // normal, bold, italic, bold-italic
+    std::unique_ptr<IFontRenderer> m_renderer;
+    FontMetrics m_metrics{};
     std::string m_cacheKeys[4]; // "face#size#scale#style" for the process-wide glyph cache
     
     std::unordered_map<char32_t, CharMetrics> m_charMetrics[4];

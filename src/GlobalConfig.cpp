@@ -1,6 +1,9 @@
 #include "GlobalConfig.h"
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
+#ifdef _WIN32
+#include <wx/fontenum.h>
+#endif
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <openssl/md5.h>
@@ -139,9 +142,14 @@ void GlobalConfig::SetLanguage(const std::string& language) {
 
 std::string GlobalConfig::GetFontName() {
     if (s_fontName.empty()) {
-        // Get system default font
-        wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
-        s_fontName = font.GetFaceName().ToStdString();
+#ifdef __APPLE__
+        return "Menlo";
+#elif defined(_WIN32)
+        static const bool hasCascadia = wxFontEnumerator::IsValidFacename("Cascadia Mono");
+        return hasCascadia ? "Cascadia Mono" : "Consolas";
+#else
+        return "DejaVu Sans Mono";
+#endif
     }
     return s_fontName;
 }
@@ -152,9 +160,11 @@ void GlobalConfig::SetFontName(const std::string& fontName) {
 
 int GlobalConfig::GetFontSize() {
     if (s_fontSize == 0) {
-        // Get system default font size
-        wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
-        s_fontSize = font.GetPointSize();
+#ifdef __APPLE__
+        return 14;
+#else
+        return 12;
+#endif
     }
     return s_fontSize;
 }
@@ -380,17 +390,13 @@ double GlobalConfig::GetDPIScaleFactor() {
 }
 
 int GlobalConfig::GetTerminalFontSize(double dpiScale) {
-    int fontSize = GetEffectiveFontSize();
-    if (fontSize <= 0) fontSize = 12;
-    
-    // Apply DPI scaling
-    if (dpiScale > 1.0f) {
-        fontSize = static_cast<int>(fontSize * dpiScale + 0.5);
-    }
-    
-    // Clamp to valid range
-    if (fontSize < 8) fontSize = 8;
-    if (fontSize > 72) fontSize = 72;
-    
-    return fontSize;
+#ifdef __APPLE__
+    // Cocoa lays out in points; the backing scale is applied by CoreTextRenderer.
+    (void)dpiScale;
+    return GetEffectiveFontSize();
+#else
+    // wxFont previously converted points to pixels. Native backends consume
+    // device pixels directly; clamp the configured point size before scaling.
+    return static_cast<int>(std::round(GetEffectiveFontSize() * (96.0 / 72.0) * dpiScale));
+#endif
 }

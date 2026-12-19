@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 // Cell instance structure for terminal rendering
 struct CellInstance {
     float cell_x, cell_y;        // Cell position in grid coordinates

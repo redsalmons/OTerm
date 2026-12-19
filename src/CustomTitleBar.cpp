@@ -13,13 +13,12 @@
 #endif
 #include <wx/simplebook.h>
 #include <wx/display.h>
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
 #include <algorithm>
 
-CustomTitleBar::CustomTitleBar(wxWindow* parent, wxSimplebook* notebook, wxWindow* appWindow)
-    : wxPanel(parent, wxID_ANY), m_notebook(notebook), m_tabContainer(nullptr), m_appWindow(appWindow), m_isFullScreen(false) {
-    // Follow system appearance on all platforms (OnPaint also uses the palette).
-    SetBackgroundColour(CurrentUiPalette().titleBg);
-    
+void CustomTitleBar::CreateControls() {
     // Calculate title bar height based on DPI scale
     double dpiScale = 1.0;
 #ifdef _WIN32
@@ -37,67 +36,50 @@ CustomTitleBar::CustomTitleBar(wxWindow* parent, wxSimplebook* notebook, wxWindo
     if (dpiScale <= 0.0) dpiScale = 1.0;
 #endif
     
-    int baseHeight = 32;
-#ifdef __APPLE__
-    int scaledHeight = 32;
-#else
-    int scaledHeight = static_cast<int>(baseHeight * dpiScale);
+    SetMinSize(wxSize(-1, static_cast<int>(32 * dpiScale)));
+    auto makeButton = [this, dpiScale](const wxString& label, int width = 30) {
+        const wxSize size(static_cast<int>(width * dpiScale), static_cast<int>(30 * dpiScale));
+        return new wxButton(this, wxID_ANY, label, wxDefaultPosition, size, wxBORDER_NONE);
+    };
+    m_drawerButton = makeButton(wxString::FromUTF8("\u2630"));
+#ifndef __WXMAC__
+    m_minimizeButton = makeButton("_");
+    m_maximizeButton = makeButton("[]");
+    m_closeButton = makeButton("X");
 #endif
-    SetMinSize(wxSize(-1, scaledHeight));
-    
-    int baseButtonSize = 30;
-    int scaledButtonSize = static_cast<int>(baseButtonSize * dpiScale);
-    int baseNewTabWidth = 40;
-    int scaledNewTabWidth = static_cast<int>(baseNewTabWidth * dpiScale);
-
-#ifdef __WXMSW__
-    // Windows: Create window control buttons (native frame is hidden)
-    m_drawerButton = new wxButton(this, wxID_ANY, wxString::FromUTF8("\u2630"), wxDefaultPosition, wxSize(scaledButtonSize, scaledButtonSize), wxBORDER_NONE);
-    m_minimizeButton = new wxButton(this, wxID_ANY, "_", wxDefaultPosition, wxSize(scaledButtonSize, scaledButtonSize), wxBORDER_NONE);
-    m_maximizeButton = new wxButton(this, wxID_ANY, "[]", wxDefaultPosition, wxSize(scaledButtonSize, scaledButtonSize), wxBORDER_NONE);
-    m_closeButton = new wxButton(this, wxID_ANY, "X", wxDefaultPosition, wxSize(scaledButtonSize, scaledButtonSize), wxBORDER_NONE);
-    m_newTabButton = new wxButton(this, wxID_ANY, "+", wxDefaultPosition, wxSize(scaledNewTabWidth, scaledButtonSize), wxBORDER_NONE);
-
+    m_newTabButton = makeButton("+", 40);
     wxFont font = m_newTabButton->GetFont();
     font.SetWeight(wxFONTWEIGHT_BOLD);
     m_newTabButton->SetFont(font);
+#ifdef __WXMSW__
     SetDoubleBuffered(true);
-#else
-    // Mac: Native frame has window controls, so don't create custom ones
-    m_drawerButton = new wxButton(this, wxID_ANY, wxString::FromUTF8("\u2630"), wxDefaultPosition, wxSize(scaledButtonSize, scaledButtonSize), wxBORDER_NONE);
-    m_minimizeButton = nullptr;
-    m_maximizeButton = nullptr;
-    m_closeButton = nullptr;
-    m_newTabButton = new wxButton(this, wxID_ANY, "+", wxDefaultPosition, wxSize(scaledNewTabWidth, scaledButtonSize), wxBORDER_NONE);
-
-    wxFont font = m_newTabButton->GetFont();
-    font.SetWeight(wxFONTWEIGHT_BOLD);
-    m_newTabButton->SetFont(font);
+#elif defined(__WXGTK__)
+    // GTK theme padding can otherwise clip the labels in 30 DIP controls.
+    auto* css = gtk_css_provider_new();
+    gtk_css_provider_load_from_data(css,
+        "button { padding: 0; min-width: 0; min-height: 0; border: none; "
+        "border-radius: 0; background-image: none; box-shadow: none; }", -1, nullptr);
+    for (auto* button : {m_drawerButton, m_minimizeButton, m_maximizeButton, m_closeButton, m_newTabButton}) {
+        gtk_style_context_add_provider(gtk_widget_get_style_context(button->GetHandle()),
+                                       GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+    g_object_unref(css);
 #endif
 
-#ifdef __WXMSW__
-    // Windows: Show title text in custom title bar
     m_titleText = new wxStaticText(this, wxID_ANY, TranslationHelper::Tr("oceanTerm"));
     wxFont titleFont = m_titleText->GetFont();
     titleFont.SetWeight(wxFONTWEIGHT_BOLD);
     titleFont.SetStyle(wxFONTSTYLE_ITALIC);
     m_titleText->SetFont(titleFont);
-#else
-    // Mac: Create title text but hide it by default (show in fullscreen)
-    m_titleText = new wxStaticText(this, wxID_ANY, TranslationHelper::Tr("oceanTerm"));
-    wxFont titleFont = m_titleText->GetFont();
-    titleFont.SetWeight(wxFONTWEIGHT_BOLD);
-    titleFont.SetStyle(wxFONTSTYLE_ITALIC);
-    m_titleText->SetFont(titleFont);
+#ifdef __WXMAC__
     m_titleText->Hide();
 #endif
+}
 
+void CustomTitleBar::LayoutControls() {
     m_sizer = new wxBoxSizer(wxHORIZONTAL);
-#ifdef __WXMSW__
     m_sizer->Add(m_titleText, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 20);
-#else
-    // Mac: Add title text (hidden by default, shown in fullscreen)
-    m_sizer->Add(m_titleText, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 20);
+#ifdef __WXMAC__
     // Add left margin spacer to avoid overlapping with traffic light buttons
     m_leftMarginSpacer = m_sizer->Add(65, 0, 0, wxLEFT, 0);
 #endif
@@ -112,8 +94,7 @@ CustomTitleBar::CustomTitleBar(wxWindow* parent, wxSimplebook* notebook, wxWindo
     m_sizer->Add(newTabSizer, 0, wxALIGN_BOTTOM | wxLEFT, 8);
     m_sizer->AddStretchSpacer();
 
-#ifdef __WXMSW__
-    // Windows: Add window control buttons
+#ifndef __WXMAC__
     wxBoxSizer* buttonSizer = new wxBoxSizer(wxHORIZONTAL);
     buttonSizer->Add(m_drawerButton, 0, wxALIGN_CENTER_VERTICAL);
     buttonSizer->Add(m_minimizeButton, 0, wxALIGN_CENTER_VERTICAL);
@@ -126,7 +107,12 @@ CustomTitleBar::CustomTitleBar(wxWindow* parent, wxSimplebook* notebook, wxWindo
 #endif
 
     SetSizer(m_sizer);
+}
 
+CustomTitleBar::CustomTitleBar(wxWindow* parent, wxSimplebook* notebook, wxWindow* appWindow)
+    : wxPanel(parent, wxID_ANY), m_notebook(notebook), m_tabContainer(nullptr), m_appWindow(appWindow), m_isFullScreen(false) {
+    CreateControls();
+    LayoutControls();
     ApplyPaletteColours();
 
     // Re-apply theme colours when the OS appearance changes at runtime.
@@ -143,8 +129,13 @@ CustomTitleBar::CustomTitleBar(wxWindow* parent, wxSimplebook* notebook, wxWindo
     Bind(wxEVT_MOTION, &CustomTitleBar::OnMouseMove, this);
     Bind(wxEVT_SIZE, &CustomTitleBar::OnSize, this);
 
-#ifdef __WXMSW__
-    // Windows: Bind window control button events
+#ifdef __WXGTK__
+    auto maximize = [this](wxMouseEvent&) { ToggleMaximize(); };
+    Bind(wxEVT_LEFT_DCLICK, maximize);
+    m_titleText->Bind(wxEVT_LEFT_DCLICK, maximize);
+    m_titleText->Bind(wxEVT_LEFT_DOWN, &CustomTitleBar::OnLeftDown, this);
+#endif
+#ifndef __WXMAC__
     m_minimizeButton->Bind(wxEVT_BUTTON, &CustomTitleBar::OnMinimize, this);
     m_maximizeButton->Bind(wxEVT_BUTTON, &CustomTitleBar::OnMaximize, this);
     m_closeButton->Bind(wxEVT_BUTTON, &CustomTitleBar::OnClose, this);
@@ -170,17 +161,13 @@ CustomTitleBar::CustomTitleBar(wxWindow* parent, wxSimplebook* notebook, wxWindo
 void CustomTitleBar::UpdateMaxTabContainerWidth() {
     int totalWidth = GetClientSize().GetWidth();
     int titleWidth = 0;
-#ifdef __WXMSW__
-    // Windows: Include title text width
-    titleWidth = m_titleText->GetSize().GetWidth() + 40;
-#endif
     int newTabWidth = m_newTabButton->GetSize().GetWidth();
     int drawerWidth = m_drawerButton->GetSize().GetWidth();
     int buttonGap = 5;
     int rightButtonsWidth = drawerWidth + buttonGap;
 
-#ifdef __WXMSW__
-    // Windows: Include window control buttons
+#ifndef __WXMAC__
+    titleWidth = m_titleText->GetSize().GetWidth() + 40;
     int minBtnWidth = m_minimizeButton->GetSize().GetWidth();
     int maxBtnWidth = m_maximizeButton->GetSize().GetWidth();
     int closeBtnWidth = m_closeButton->GetSize().GetWidth();
@@ -489,8 +476,7 @@ void CustomTitleBar::OnSize(wxSizeEvent& event) {
 
     // Explicitly refresh all buttons to ensure they are drawn
     m_drawerButton->Refresh();
-#ifdef __WXMSW__
-    // Windows: Refresh window control buttons
+#ifndef __WXMAC__
     m_minimizeButton->Refresh();
     m_maximizeButton->Refresh();
     m_closeButton->Refresh();
@@ -831,11 +817,11 @@ void CustomTitleBar::NotifyAllTabsResize() {
                 size = wxSize(wxRound(size.x * coordinateScale), wxRound(size.y * coordinateScale));
 
                 // Calculate cell size based on actual canvas metrics or fallback
-                int cellWidth = (canvas->m_cellWidth > 0) ? canvas->m_cellWidth : (terminalFontSize / 2);
+                float cellWidth = (canvas->m_cellWidth > 0) ? canvas->m_cellWidth : (terminalFontSize / 2);
                 int cellHeight = (canvas->m_cellHeight > 0) ? canvas->m_cellHeight : terminalFontSize;
 
-                if (cellWidth < 6) cellWidth = 6;
-                if (cellHeight < 12) cellHeight = 12;
+                if (canvas->m_cellWidth <= 0 && cellWidth < 6) cellWidth = 6;
+                if (canvas->m_cellHeight <= 0 && cellHeight < 12) cellHeight = 12;
 
                 // Account for margins (8px left/right, 4px top/bottom, DPI-scaled)
                 int margin_x = static_cast<int>(8 * dpiScale);
@@ -893,9 +879,13 @@ void CustomTitleBar::OnMinimize(wxCommandEvent& event) {
 }
 
 void CustomTitleBar::OnMaximize(wxCommandEvent& event) {
+    ToggleMaximize();
+}
+
+void CustomTitleBar::ToggleMaximize() {
     wxFrame* frame = (wxFrame*)GetParent();
 
-#ifdef __WXMSW__
+#ifndef __WXMAC__
     if (frame->IsFullScreen()) {
         frame->ShowFullScreen(false);
         m_isFullScreen = false;
@@ -1024,7 +1014,7 @@ void CustomTitleBar::OnLeftDown(wxMouseEvent& event) {
     wxWindow* clickedWindow = wxDynamicCast(event.GetEventObject(), wxWindow);
     if (clickedWindow && (clickedWindow == m_drawerButton ||
                           clickedWindow == m_newTabButton
-#ifdef __WXMSW__
+#ifndef __WXMAC__
                           || clickedWindow == m_minimizeButton ||
                           clickedWindow == m_maximizeButton ||
                           clickedWindow == m_closeButton
@@ -1034,8 +1024,13 @@ void CustomTitleBar::OnLeftDown(wxMouseEvent& event) {
         return;
     }
 
-    // On Mac, don't capture mouse for dragging since native frame handles it
-#ifndef __WXMSW__
+    // Wayland only allows interactive moves initiated by the compositor.
+#ifdef __WXGTK__
+    const auto point = wxGetMousePosition();
+    gtk_window_begin_move_drag(GTK_WINDOW(GetParent()->GetHandle()), 1,
+                               point.x, point.y, event.GetTimestamp());
+    return;
+#elif defined(__WXMAC__)
     event.Skip();
     return;
 #endif

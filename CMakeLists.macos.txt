@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
-project(OceanTerm VERSION 1.0.8 LANGUAGES C CXX)
+project(OceanTerm VERSION 1.0.8 LANGUAGES C CXX OBJCXX)
+set_source_files_properties(src/font/CoreTextRenderer.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,6 +47,7 @@ add_executable(OceanTerm
     src/VTermManager.cpp
     src/TermGLCanvas.cpp
     src/FontAtlas.cpp
+    src/font/CoreTextRenderer.mm
     src/FileTransferDialog.cpp
     src/AsynchronousSFTPTask.cpp
     src/GlobalConfig.cpp
@@ -99,6 +101,8 @@ target_link_options(OceanTerm PRIVATE
     "LINKER:-framework,Cocoa"
     "LINKER:-framework,IOKit"
     "LINKER:-framework,CoreFoundation"
+    "LINKER:-framework,CoreText"
+    "LINKER:-framework,CoreGraphics"
     "LINKER:-framework,AppKit"
     "LINKER:-framework,Security"
 )

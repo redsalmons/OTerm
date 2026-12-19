@@ -1,5 +1,6 @@
 #pragma once
 
+#include <type_traits>
 #include <wx/weakref.h>
 #include "SplitTree.h"
 #include "SplitNode.h"

@@ -6,6 +6,8 @@
     "libuv",
     "libssh2",
     "openssl",
+    { "name": "freetype", "platform": "linux" },
+    { "name": "fontconfig", "platform": "linux" },
     "wxwidgets"
   ]
 }

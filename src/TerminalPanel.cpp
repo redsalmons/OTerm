@@ -401,7 +401,7 @@ void TerminalPanel::OnSize(wxSizeEvent& event) {
         }
         
         // Also check minimum width (at least 10 characters)
-        int cellWidth = m_canvas->m_cellWidth;
+        float cellWidth = m_canvas->m_cellWidth;
         if (cellWidth <= 0) {
             cellWidth = cellHeight / 2;
             if (cellWidth < 6) cellWidth = 6;

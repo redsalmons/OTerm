@@ -561,18 +561,8 @@ void TermGLCanvas::BroadcastFontZoom() {
 
 
 bool TermGLCanvas::HandleZoomInput(const wxKeyEvent& event) {
-
-#ifdef __WXMAC__
-
-    const bool zoomMod = event.CmdDown();
-
-#else
-
-    const bool zoomMod = event.MetaDown();
-
-#endif
-
-    if (!zoomMod || event.AltDown()) return false;
+    // wx maps CmdDown to Command on macOS and Ctrl on Windows and Linux.
+    if (!event.CmdDown() || event.AltDown()) return false;
 
     int keycode = event.GetKeyCode();
 
@@ -588,8 +578,8 @@ bool TermGLCanvas::HandleZoomInput(const wxKeyEvent& event) {
 
     }
 
+#if defined(__WXMAC__) || defined(__WXMSW__)
     if (keycode == 0) {
-
         switch (event.GetRawKeyCode()) {
 
 #ifdef __WXMAC__
@@ -619,6 +609,7 @@ bool TermGLCanvas::HandleZoomInput(const wxKeyEvent& event) {
         }
 
     }
+#endif
 
     int delta = 0;
 
@@ -764,28 +755,8 @@ void TermGLCanvas::InitializeGL() {
 
 void TermGLCanvas::InitializeFontMetrics() {
 
-    // Use actual character width from font atlas instead of fixed fontSize/2
-
-    CharMetrics wMetrics = m_fontAtlas->GetCharMetrics('W');
-
-    m_cellWidth = static_cast<int>(wMetrics.advance);
-
-
-
-    // Fallback if atlas metrics not yet available
-
-    if (m_cellWidth <= 0) {
-
-        m_cellWidth = m_fontSize / 2;
-
-    }
-
-    if (m_cellWidth < 6) m_cellWidth = 6;
-
-
-
-    // Line height = glyph extent height + ~15% leading so rows don't touch.
-    m_cellHeight = m_charHeight + std::max(1, m_charHeight / 6);
+    m_cellWidth = m_fontAtlas->GetCellWidth();
+    m_cellHeight = m_fontAtlas->GetLineHeight();
 
 
 
@@ -893,8 +864,8 @@ void TermGLCanvas::SetCursorPosition(int row, int col, bool in_alt_screen, int v
     if (m_cursor_out_of_bounds) {
         m_cursorRect = wxRect(0, 0, 0, 0);
     } else {
-        m_cursorRect = wxRect(static_cast<int>(cursor_x), static_cast<int>(cursor_y),
-                              static_cast<int>(cell_width), static_cast<int>(cursor_height));
+        m_cursorRect = wxRect(wxRound(cursor_x), wxRound(cursor_y),
+                              wxRound(cursor_x + cell_width) - wxRound(cursor_x), wxRound(cursor_height));
     }
 
     // 4. Update IME input box position and size if visible
@@ -1215,26 +1186,14 @@ void TermGLCanvas::Render() {
             // Bearings include the common baseline and any negative overhang.
             const uint8_t cell_span = (cell.width > 0 && cell.width <= 2) ? cell.width : 1;
             const float span_width = cell_width * cell_span;
-            float glyph_w = metrics.actual_width;
-            float glyph_h = metrics.actual_height;
-            float left = x + metrics.bearingX;
+            // Centre the advance, not the ink: punctuation keeps its side bearings.
+            float left = x + (span_width - metrics.advance) * 0.5f + metrics.bearingX;
             float top = y + leading_offset + metrics.bearingY;
-            if (cell_span == 2) {
-                // Wide glyphs sit centred inside their two cells. Tall ideographs
-                // fill their font advance horizontally (slight stretch) and are
-                // centred vertically; short punctuation keeps size and baseline.
-                const bool tall = glyph_h >= text_h * 0.7f;
-                if (tall && metrics.advance > glyph_w)
-                    glyph_w = metrics.advance < span_width ? metrics.advance : span_width;
-                left = x + (span_width - glyph_w) * 0.5f;
-                if (tall)
-                    top = y + leading_offset + (text_h - glyph_h) * 0.5f;
-            }
             // Snap the glyph origin to the physical pixel grid.
             left = std::floor(left * rs + 0.5f) / rs;
             top = std::floor(top * rs + 0.5f) / rs;
-            const float right = left + glyph_w;
-            const float bottom = top + glyph_h;
+            const float right = left + metrics.actual_width;
+            const float bottom = top + metrics.actual_height;
 
             glTexCoord2f(test_u1, test_v1); glVertex2f(left, top);
 
@@ -1896,12 +1855,7 @@ void TermGLCanvas::OnCharHook(wxKeyEvent& event) {
 
 
 void TermGLCanvas::OnMouseWheel(wxMouseEvent& event) {
-#ifdef __WXMAC__
-    const bool zoomMod = event.CmdDown();
-#else
-    const bool zoomMod = event.MetaDown();
-#endif
-    if (zoomMod) {
+    if (event.CmdDown()) {
         int wheelDelta = event.GetWheelDelta();
         if (wheelDelta <= 0) wheelDelta = 120;
         m_zoomWheelAccumulator += event.GetWheelRotation();

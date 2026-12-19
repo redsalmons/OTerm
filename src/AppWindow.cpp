@@ -4,6 +4,9 @@
 #include <iostream>
 #include <openssl/rand.h>
 #include <wx/simplebook.h>
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
 #include "ConnectionDialog.h"
 #include "AsynchronousSFTPTask.h"
 #ifdef __APPLE__
@@ -298,6 +301,12 @@ bool MyApp::OnInit() {
         initialSize.SetHeight(static_cast<int>(initialSize.GetHeight() * dpiScale));
 
         AppWindow* frame = new AppWindow("OceanTerm", wxPoint(50, 50), initialSize);
+#ifdef __WXGTK__
+        // wxGTK realizes the window before its first allocation. GTK needs
+        // the real dimensions to calculate client-side shadow/resize regions.
+        GtkAllocation allocation{0, 0, initialSize.x, initialSize.y};
+        gtk_widget_size_allocate(frame->GetHandle(), &allocation);
+#endif
         frame->Show(true);
         frame->Raise();
         SSH_LOG("Main window created and shown with DPI scale: " << dpiScale << ", size: " << initialSize.GetWidth() << "x" << initialSize.GetHeight());
@@ -349,10 +358,23 @@ AppWindow::AppWindow(const wxString& title, const wxPoint& pos, const wxSize& si
 #ifdef __WXMSW__
     : wxFrame(nullptr, wxID_ANY, title, pos, size, wxCLIP_CHILDREN | wxRESIZE_BORDER | wxMAXIMIZE_BOX | wxMINIMIZE_BOX)
 #else
-    // Mac: Use default frame style to show native title bar with traffic lights
+    // Keep native window management on Cocoa and GTK.
     : wxFrame(nullptr, wxID_ANY, title, pos, size, wxDEFAULT_FRAME_STYLE)
 #endif
 {
+#ifdef __WXGTK__
+    // Opt into GTK client-side borders, but don't reserve the theme's header
+    // height: the wx tab strip already contains all window controls.
+    auto* header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_no_show_all(header, TRUE);
+    gtk_window_set_titlebar(GTK_WINDOW(GetHandle()), header);
+    gtk_widget_hide(header);
+    // wxGTK sets the frame decoration hints during realization. Keep the
+    // window manager from adding a second title bar on X11/XWayland.
+    g_signal_connect_after(GetHandle(), "map", G_CALLBACK(+[](GtkWidget* frame, gpointer) {
+        gdk_window_set_decorations(gtk_widget_get_window(frame), static_cast<GdkWMDecoration>(0));
+    }), nullptr);
+#endif
     m_deviceShowTimer.SetOwner(this);
     m_pendingDeviceShowPanel = nullptr;
 
@@ -401,11 +423,10 @@ AppWindow::AppWindow(const wxString& title, const wxPoint& pos, const wxSize& si
     }, m_appearanceTimer.GetId());
     m_appearanceTimer.Start(2000);
 
-    // Both Windows and Mac use custom title bar
     m_titleBar = new CustomTitleBar(this, m_notebook, this);
 
     wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
-#ifdef __WXMSW__
+#ifndef __WXMAC__
     sizer->Add(m_titleBar, 0, wxEXPAND | wxTOP | wxLEFT | wxRIGHT, 2);
     sizer->Add(m_notebook, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 3);
 #else

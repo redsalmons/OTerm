@@ -135,7 +135,7 @@ void SettingsDialog::OnOK(wxCommandEvent& event) {
     GlobalConfig::SetLanguage(newLang);
 
     // Save font settings
-    GlobalConfig::SetFontName(m_fontDisplayText->GetLabel().ToStdString());
+    GlobalConfig::SetFontName(m_fontDisplayText->GetLabel().ToStdString(wxConvUTF8));
     GlobalConfig::SetFontSize(m_fontSizeSpin->GetValue());
 
     // Save theme
