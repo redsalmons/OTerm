@@ -1,0 +1,14 @@
+name = "oterm-sync"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Fill database_id after: wrangler d1 create oterm-sync
+[[d1_databases]]
+binding = "DB"
+database_name = "oterm-sync"
+database_id = "FILL_ME"
+migrations_dir = "migrations"
+
+# Optional: daily cleanup of expired pairing codes
+# [triggers]
+# crons = ["17 * * * *"]

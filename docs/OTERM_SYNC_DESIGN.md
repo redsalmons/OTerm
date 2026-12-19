@@ -256,8 +256,9 @@ payload 内嵌发送者签名：
 ### 请求鉴权
 
 ```text
-X-OT-Ts:  <unix 时间戳，服务端窗口 ±300s 防重放>
-X-OT-Sig: HMAC-SHA256(sync_secret, "METHOD\nPATH\nTS\nSHA256(body)")
+X-OT-Secret: <sync_secret>          # bearer 令牌，TLS 保护传输
+服务端只存 SHA256(sync_secret) 比对，不落明文
+首个请求自动为未知 ns 注册 hash（bootstrap = 空间创建）
 ```
 
 ### 写入顺序
@@ -311,7 +312,7 @@ X-OT-Sig: HMAC-SHA256(sync_secret, "METHOD\nPATH\nTS\nSHA256(body)")
 
 ### 信任模型
 
-服务端 = **半可信**：它持有 ns+secret（验 HMAC 必须知道 secret），能读写密文、能拒绝服务，但在以下防护下**无法读取明文、无法伪造成员**。
+服务端 = **半可信**：它持有 ns + SHA256(secret)（bearer 鉴权），能读写密文、能拒绝服务，但在以下防护下**无法读取明文、无法伪造成员**。
 
 | 服务端可见 | 服务端不可见 |
 |---|---|
