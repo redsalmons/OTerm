@@ -8,6 +8,7 @@
 enum {
     ID_SETTINGS = wxID_HIGHEST + 1,
     ID_NEW_TERMINAL,
+    ID_HELP,
     ID_OVERFLOW_TAB_BASE
 };
 
@@ -40,6 +41,7 @@ private:
     void OnDrawerClicked(wxCommandEvent& event);
     void OnSettings(wxCommandEvent& event);
     void OnNewTerminal(wxCommandEvent& event);
+    void OnHelp(wxCommandEvent& event);
     void OnOverflowTabClicked(wxCommandEvent& event);
     void OnNewTabClicked(wxCommandEvent& event);
     void OnTabClose(wxCommandEvent& event);

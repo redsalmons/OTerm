@@ -360,3 +360,12 @@ msgstr "此資料夾無法使用或沒有存取權限，請選擇可存取的本
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "App Store 版本運行在沙盒中，無法載入您的本地配置"
+
+msgid "help"
+msgstr "說明"
+
+msgid "userManual"
+msgstr "OceanTerm 使用手冊"
+
+msgid "userManualNotFound"
+msgstr "找不到使用手冊。"

@@ -6,6 +6,7 @@
 #include "SettingsDialog.h"
 #include "GlobalConfig.h"
 #include "DeviceListPanel.h"
+#include "UserManualDialog.h"
 #include "UiColors.h"
 #ifdef __WXMAC__
 #include "MacTitleBar.h"
@@ -508,6 +509,7 @@ void CustomTitleBar::OnDrawerClicked(wxCommandEvent& event) {
     wxMenu menu;
     menu.Append(ID_SETTINGS, TranslationHelper::Tr("settings"));
     menu.Append(ID_NEW_TERMINAL, TranslationHelper::Tr("deviceList"));
+    menu.Append(ID_HELP, TranslationHelper::Tr("help"));
 
     // Hidden (overflow) tabs as flat entries — no submenu
     if (!m_overflowIndices.empty()) {
@@ -524,11 +526,13 @@ void CustomTitleBar::OnDrawerClicked(wxCommandEvent& event) {
 
     Bind(wxEVT_MENU, &CustomTitleBar::OnSettings, this, ID_SETTINGS);
     Bind(wxEVT_MENU, &CustomTitleBar::OnNewTerminal, this, ID_NEW_TERMINAL);
+    Bind(wxEVT_MENU, &CustomTitleBar::OnHelp, this, ID_HELP);
 
     PopupMenu(&menu);
 
     Unbind(wxEVT_MENU, &CustomTitleBar::OnSettings, this, ID_SETTINGS);
     Unbind(wxEVT_MENU, &CustomTitleBar::OnNewTerminal, this, ID_NEW_TERMINAL);
+    Unbind(wxEVT_MENU, &CustomTitleBar::OnHelp, this, ID_HELP);
     for (size_t i = 0; i < m_overflowIndices.size(); ++i) {
         int menuId = ID_OVERFLOW_TAB_BASE + m_overflowIndices[i];
         Unbind(wxEVT_MENU, &CustomTitleBar::OnOverflowTabClicked, this, menuId);
@@ -615,6 +619,10 @@ void CustomTitleBar::OnNewTerminal(wxCommandEvent& event) {
     // Open the device list dialog directly
     wxCommandEvent newTabEvent(wxEVT_MENU, wxID_NEW);
     wxPostEvent(GetParent(), newTabEvent);
+}
+
+void CustomTitleBar::OnHelp(wxCommandEvent& event) {
+    ShowUserManual(this);
 }
 
 void CustomTitleBar::CloseTab(wxWindow* contentPanel) {

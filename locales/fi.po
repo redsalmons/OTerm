@@ -360,3 +360,12 @@ msgstr "Kansio ei ole käytettävissä tai käyttö estettiin. Valitse paikallin
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "App Store -versio toimii hiekkalaatikossa eikä voi ladata paikallista kokoonpanoasi"
+
+msgid "help"
+msgstr "Ohje"
+
+msgid "userManual"
+msgstr "OceanTerm-käyttöopas"
+
+msgid "userManualNotFound"
+msgstr "Käyttöopasta ei löytynyt."

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>OceanTerm 使用手冊</title>
+</head>
+<body>
+<h1>OceanTerm 使用手冊</h1>
+<p>OceanTerm 是一款支援 SSH 連線與本機 Shell 的終端機應用程式，具備分頁、分割視窗與檔案傳輸功能。</p>
+<h2>主介面</h2>
+<img src="img/main_window.png"><br><ul><li><b>選單按鈕</b>（左上角）：開啟設定、裝置列表與本說明。</li><li><b>分頁</b>：每個分頁是一個終端機工作階段，藍色的是目前使用中的分頁。</li><li><b>+</b> 按鈕：開啟新的本機終端機分頁。</li><li><b>終端機區域</b>：顯示目前工作階段的輸出並接受輸入。</li></ul>
+<h2>連線裝置</h2>
+<ul><li>從選單按鈕開啟<b>裝置列表</b>，點擊裝置即可在新分頁建立 SSH 工作階段。</li><li>新增裝置需填寫<b>名稱、使用者名稱、主機位址、連接埠</b>（預設 22）、<b>群組</b>，並選擇驗證方式——<b>密碼</b>或<b>私鑰</b>——然後儲存。</li><li><b>本機終端機</b>分頁在本機執行 shell，啟動時預設開啟，也可透過 <b>+</b> 按鈕新增。</li></ul><br><img src="img/device_list.png">
+<h2>分頁</h2>
+<ul><li>點擊分頁切換；點擊 <b>×</b> 關閉。關閉最後一個分頁會自動新增本機終端機。</li><li><b>雙擊</b>分頁名稱可重新命名。</li><li><b>拖曳</b>分頁可左右調整順序——分頁會跟隨滑鼠，藍色直線標示放置位置。</li><li>分頁過多放不下時，<b>≡</b> 選單列出被隱藏的分頁，點擊即可切換。</li></ul><img src="img/tabs_strip.png"><p><i>拖曳分頁可調整順序</i></p>
+<h2>終端機操作</h2>
+<ul><li>文字依所選主題呈現。<b>滾輪</b>可向上翻看歷史輸出，輸入或按鍵即回到底部；<b>Ctrl+Home</b> / <b>Ctrl+End</b> 直接跳到頂部 / 底部。</li><li><b>拖曳</b>滑鼠選取文字——按行流式選取。用複製快捷鍵放入剪貼簿。</li><li><b>按右鍵</b>彈出選單：複製、貼上、水平分割、垂直分割、關閉面板。</li><li>單次貼上文字上限為 64 KB。</li></ul>
+<h2>分割窗格</h2>
+<p>在終端機內<b>按右鍵</b>選擇<b>水平分割</b>或<b>垂直分割</b>即可拆分視窗。每個面板都是獨立終端機。選擇<b>關閉面板</b>可移除該面板並還原空間。</p><br><img src="img/split_panes.png">
+<h2>檔案傳輸（SSH 工作階段）</h2>
+<p>在 SSH 工作階段中輸入 <code>download</code> 或 <code>upload</code> 並按 <b>Enter</b>。OceanTerm 會攔截該指令並開啟檔案傳輸對話方塊，而不是傳給遠端 shell。</p><ul><li>對話方塊並排顯示<b>本機</b>與<b>遠端</b>檔案列表。</li><li>選擇要傳輸的檔案；每個任務的進度與結果都會列出。</li></ul><br><img src="img/file_transfer.png">
+<h2>設定</h2>
+<p>從選單按鈕開啟<b>設定</b>：</p><ul><li><b>基礎</b>：語言（跟隨系統或從 9 種語言中選擇）、等寬字型與字級。</li><li><b>主題</b>：終端機配色主題，附即時預覽。</li></ul><p>語言變更需要重新啟動應用程式後生效。</p>
+<h2>鍵盤快捷鍵</h2>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>操作</th><th>macOS</th><th>Windows / Linux</th></tr><tr><td>放大 / 縮小</td><td>⌘ + = / -</td><td>Ctrl + = / -</td></tr><tr><td>重設縮放</td><td>⌘ + 0</td><td>Ctrl + 0</td></tr><tr><td>複製選取範圍</td><td>⌘C</td><td>Ctrl+C（有選取時）</td></tr><tr><td>貼上</td><td>⌘V</td><td>Ctrl+V</td></tr><tr><td>中斷遠端指令</td><td>⌃C</td><td>Ctrl+C（無選取時）</td></tr><tr><td>捲動至頂部 / 底部</td><td>Ctrl+Home / Ctrl+End</td><td>Ctrl+Home / Ctrl+End</td></tr><tr><td>右鍵選單</td><td>按右鍵</td><td>按右鍵</td></tr></table>
+<h2>App Store 版本說明</h2>
+<p>Mac App Store 版本運行在<b>沙盒</b>中。本機終端機無法讀取你的 shell 啟動檔（<code>~/.zshrc</code>、<code>~/.bashrc</code> 等），將執行受限的 shell——SSH 連線不受影響。</p>
+<h2>使用技巧</h2>
+<ul><li>在裝置列表中為裝置分組，便於管理大量主機。</li><li>雙擊重新命名分頁，長時間工作階段更容易辨認。</li><li>用分割視窗一邊看記錄檔一邊操作，效率更高。</li></ul>
+<hr>
+<p><i>OceanTerm — 自動產生的使用手冊</i></p>
+</body>
+</html>

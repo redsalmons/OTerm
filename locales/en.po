@@ -379,3 +379,12 @@ msgstr "This folder is unavailable or access was denied. Choose an accessible lo
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "The App Store version runs in a sandbox and cannot load your local configuration"
+
+msgid "help"
+msgstr "Help"
+
+msgid "userManual"
+msgstr "OceanTerm User Manual"
+
+msgid "userManualNotFound"
+msgstr "User manual not found."

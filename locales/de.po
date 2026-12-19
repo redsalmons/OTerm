@@ -360,3 +360,12 @@ msgstr "Dieser Ordner ist nicht verfügbar oder der Zugriff wurde verweigert. W�
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "Die App-Store-Version läuft in einer Sandbox und kann Ihre lokale Konfiguration nicht laden"
+
+msgid "help"
+msgstr "Hilfe"
+
+msgid "userManual"
+msgstr "OceanTerm-Benutzerhandbuch"
+
+msgid "userManualNotFound"
+msgstr "Handbuch nicht gefunden."

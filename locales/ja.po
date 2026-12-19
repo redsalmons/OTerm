@@ -360,3 +360,12 @@ msgstr "このフォルダーは利用できないか、アクセスが拒否さ
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "App Store版はサンドボックス内で動作するため、ローカル設定を読み込めません"
+
+msgid "help"
+msgstr "ヘルプ"
+
+msgid "userManual"
+msgstr "OceanTerm ユーザーマニュアル"
+
+msgid "userManualNotFound"
+msgstr "ユーザーマニュアルが見つかりません。"

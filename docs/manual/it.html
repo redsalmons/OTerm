@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Manuale utente OceanTerm</title>
+</head>
+<body>
+<h1>Manuale utente OceanTerm</h1>
+<p>OceanTerm è un'applicazione terminale per connessioni SSH e shell locali, con schede, pannelli divisi e trasferimento file.</p>
+<h2>Finestra principale</h2>
+<img src="img/main_window.png"><br><ul><li><b>Pulsante menu</b> (in alto a sinistra): apre Impostazioni, l'elenco dispositivi e questo aiuto.</li><li><b>Schede</b>: ogni scheda è una sessione di terminale. La scheda blu è quella attiva.</li><li>Pulsante <b>+</b>: apre una nuova scheda di terminale locale.</li><li><b>Area terminale</b>: output e input della sessione attiva.</li></ul>
+<h2>Connessione a un dispositivo</h2>
+<ul><li>Apri l'<b>elenco dispositivi</b> dal pulsante menu e fai clic su un dispositivo per aprire una sessione SSH in una nuova scheda.</li><li>Per aggiungere un dispositivo compila <b>nome, nome utente, indirizzo host, porta</b> (22 predefinita), <b>gruppo</b> e un metodo di autenticazione — <b>password</b> o <b>chiave privata</b> — poi salva.</li><li>Una scheda <b>terminale locale</b> esegue una shell su questo computer. Si apre per impostazione predefinita all'avvio e tramite il pulsante <b>+</b>.</li></ul><br><img src="img/device_list.png">
+<h2>Schede</h2>
+<ul><li>Fai clic su una scheda per passare ad essa; <b>×</b> la chiude. Chiudendo l'ultima scheda si apre un nuovo terminale locale.</li><li><b>Doppio clic</b> sull'etichetta di una scheda per rinominarla.</li><li><b>Trascina</b> una scheda per riordinarla — segue il cursore e una linea blu segna la posizione di rilascio.</li><li>Quando le schede non stanno più, il menu <b>≡</b> elenca quelle nascoste; un clic le porta in primo piano.</li></ul><img src="img/tabs_strip.png"><p><i>Trascina una scheda per riordinarla</i></p>
+<h2>Uso del terminale</h2>
+<ul><li>Il testo è visualizzato con il tema scelto. Scorri la cronologia con la <b>rotellina</b>; digitare o premere un tasto riporta in fondo. <b>Ctrl+Home</b> / <b>Ctrl+End</b> vanno all'inizio / alla fine.</li><li><b>Seleziona</b> il testo trascinando — selezione a scorrimento per righe. Copia con la scorciatoia di copia.</li><li><b>Tasto destro</b> per il menu contestuale: Copia, Incolla, Divisione orizzontale, Divisione verticale, Chiudi pannello.</li><li>L'incolla è limitato a 64 KB di testo.</li></ul>
+<h2>Pannelli divisi</h2>
+<p>Fai <b>clic destro</b> in un terminale e scegli <b>Divisione orizzontale</b> o <b>Divisione verticale</b>. Ogni pannello è un terminale indipendente. <b>Chiudi pannello</b> rimuove un pannello e ripristina lo spazio.</p><br><img src="img/split_panes.png">
+<h2>Trasferimento file (sessioni SSH)</h2>
+<p>In una sessione SSH digita <code>download</code> o <code>upload</code> e premi <b>Invio</b>. OceanTerm intercetta il comando e apre la finestra di trasferimento file invece di inviarlo alla shell remota.</p><ul><li>La finestra mostra gli elenchi file <b>locali</b> e <b>remoti</b> affiancati.</li><li>Seleziona i file da trasferire; avanzamento ed esito di ogni attività sono elencati.</li></ul><br><img src="img/file_transfer.png">
+<h2>Impostazioni</h2>
+<p>Apri <b>Impostazioni</b> dal pulsante menu:</p><ul><li><b>Base</b>: lingua (segui il sistema o scegli tra nove), font monospace e dimensione.</li><li><b>Tema</b>: tema colori del terminale con anteprima.</li></ul><p>Il cambio lingua ha effetto dopo il riavvio dell'app.</p>
+<h2>Scorciatoie da tastiera</h2>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>Azione</th><th>macOS</th><th>Windows / Linux</th></tr><tr><td>Ingrandisci / riduci</td><td>⌘ + = / -</td><td>Ctrl + = / -</td></tr><tr><td>Reimposta zoom</td><td>⌘ + 0</td><td>Ctrl + 0</td></tr><tr><td>Copia selezione</td><td>⌘C</td><td>Ctrl+C (con selezione)</td></tr><tr><td>Incolla</td><td>⌘V</td><td>Ctrl+V</td></tr><tr><td>Interrompi comando remoto</td><td>⌃C</td><td>Ctrl+C (senza selezione)</td></tr><tr><td>Scorri all'inizio / alla fine</td><td>Ctrl+Home / Ctrl+End</td><td>Ctrl+Home / Ctrl+End</td></tr><tr><td>Menu contestuale</td><td>Tasto destro</td><td>Tasto destro</td></tr></table>
+<h2>Note sulla versione App Store</h2>
+<p>La versione Mac App Store gira in <b>sandbox</b>. Il terminale locale non può leggere i file di avvio della shell (<code>~/.zshrc</code>, <code>~/.bashrc</code>…) e usa una shell limitata — le connessioni SSH non sono interessate.</p>
+<h2>Consigli</h2>
+<ul><li>Raggruppa i dispositivi nell'elenco per gestire grandi inventari.</li><li>Rinomina le schede (doppio clic) per riconoscere facilmente le sessioni lunghe.</li><li>Usa le divisioni per monitorare log in un pannello e lavorare in un altro.</li></ul>
+<hr>
+<p><i>OceanTerm — manuale generato</i></p>
+</body>
+</html>

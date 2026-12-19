@@ -360,3 +360,12 @@ msgstr "Папка недоступна или в доступе отказан�
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "Версия из App Store работает в песочнице и не может загрузить вашу локальную конфигурацию"
+
+msgid "help"
+msgstr "Справка"
+
+msgid "userManual"
+msgstr "Руководство OceanTerm"
+
+msgid "userManualNotFound"
+msgstr "Руководство не найдено."

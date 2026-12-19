@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>OceanTerm-käyttöopas</title>
+</head>
+<body>
+<h1>OceanTerm-käyttöopas</h1>
+<p>OceanTerm on terminaalisovellus SSH-yhteyksille ja paikallisille kuorille, välilehdillä, jaetuilla paneeleilla ja tiedostonsiirrolla.</p>
+<h2>Pääikkuna</h2>
+<img src="img/main_window.png"><br><ul><li><b>Valikkopainike</b> (vasemmalla ylhäällä): avaa asetukset, laiteluettelon ja tämän ohjeen.</li><li><b>Välilehdet</b>: jokainen välilehti on yksi pääteistunto. Sininen välilehti on aktiivinen.</li><li><b>+</b>-painike: avaa uuden paikallisen päätevälilehden.</li><li><b>Päätealue</b>: aktiivisen istunnon tuloste ja syöte.</li></ul>
+<h2>Yhteys laitteeseen</h2>
+<ul><li>Avaa <b>laiteluettelo</b> valikkopainikkeesta ja napsauta laitetta avataksesi SSH-istunnon uuteen välilehteen.</li><li>Lisää laite syöttämällä <b>nimi, käyttäjätunnus, isäntäosoite, portti</b> (oletus 22), <b>ryhmä</b> ja todennusmenetelmä — <b>salasana</b> tai <b>yksityinen avain</b> — ja tallenna.</li><li><b>Paikallinen pääte</b> -välilehti suorittaa komentotulkin tällä koneella. Se avautuu oletuksena käynnistyksessä ja <b>+</b>-painikkeella.</li></ul><br><img src="img/device_list.png">
+<h2>Välilehdet</h2>
+<ul><li>Napsauta välilehteä vaihtaaksesi siihen; <b>×</b> sulkee sen. Viimeisen välilehden sulkeminen avaa uuden paikallisen päätteen.</li><li><b>Kaksoisnapsauta</b> välilehden nimeä nimetäksesi sen uudelleen.</li><li><b>Vedä</b> välilehteä järjestääksesi sitä — se seuraa kursoria ja sininen viiva osoittaa pudotuspaikan.</li><li>Kun välilehdet eivät mahdu, <b>≡</b>-valikko listaa piilotetut; napsautus tuo ne eteen.</li></ul><img src="img/tabs_strip.png"><p><i>Vedä välilehteä muuttaaksesi järjestystä</i></p>
+<h2>Päätteen käyttö</h2>
+<ul><li>Teksti piirtyy valitulla teemalla. Vieritä historiaa <b>hiirellä</b>; kirjoittaminen tai näppäimen painaminen palaa alas. <b>Ctrl+Home</b> / <b>Ctrl+End</b> hyppää ylös / alas.</li><li><b>Valitse</b> tekstiä vetämällä — valinta etenee rivipohjaisesti. Kopioi kopiointinäppäimellä.</li><li><b>Oikea napsautus</b> avaa pikavalikon: Kopioi, Liitä, Vaakasuora jako, Pystysuora jako, Sulje paneeli.</li><li>Liittäminen on rajoitettu 64 kt tekstiä kerralla.</li></ul>
+<h2>Jaetut paneelit</h2>
+<p>Suorita <b>oikea napsautus</b> päätealueella ja valitse <b>Vaakasuora jako</b> tai <b>Pystysuora jako</b>. Jokainen paneeli on itsenäinen pääte. <b>Sulje paneeli</b> poistaa paneelin ja palauttaa tilan.</p><br><img src="img/split_panes.png">
+<h2>Tiedostonsiirto (SSH-istunnot)</h2>
+<p>SSH-istunnossa kirjoita <code>download</code> tai <code>upload</code> ja paina <b>Enter</b>-näppäintä. OceanTerm ottaa komennon haltuunsa ja avaa tiedostonsiirtoikkunan sen sijaan, että se menisi etäkuorelle.</p><ul><li>Ikkuna näyttää <b>paikalliset</b> ja <b>etä</b>-tiedostoluettelot rinnakkain.</li><li>Valitse siirrettävät tiedostot; kunkin tehtävän edistyminen ja tulos listataan.</li></ul><br><img src="img/file_transfer.png">
+<h2>Asetukset</h2>
+<p>Avaa <b>Asetukset</b> valikkopainikkeesta:</p><ul><li><b>Perus</b>: kieli (seuraa järjestelmää tai valitse yhdeksästä), monospace-fontti ja koko.</li><li><b>Teema</b>: päätteen väriteema live-esikatselulla.</li></ul><p>Kielenvaihto astuu voimaan sovelluksen uudelleenkäynnistyksen jälkeen.</p>
+<h2>Pikanäppäimet</h2>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>Toiminto</th><th>macOS</th><th>Windows / Linux</th></tr><tr><td>Suurenna / pienennä</td><td>⌘ + = / -</td><td>Ctrl + = / -</td></tr><tr><td>Nollaa zoomaus</td><td>⌘ + 0</td><td>Ctrl + 0</td></tr><tr><td>Kopioi valinta</td><td>⌘C</td><td>Ctrl+C (valinta)</td></tr><tr><td>Liitä</td><td>⌘V</td><td>Ctrl+V</td></tr><tr><td>Keskeytä etäkomento</td><td>⌃C</td><td>Ctrl+C (ei valintaa)</td></tr><tr><td>Vieritä ylös / alas</td><td>Ctrl+Home / Ctrl+End</td><td>Ctrl+Home / Ctrl+End</td></tr><tr><td>Pikavalikko</td><td>Oikea napsautus</td><td>Oikea napsautus</td></tr></table>
+<h2>Huomiot App Store -versiosta</h2>
+<p>Mac App Store -versio toimii <b>hiekkalaatikossa</b>. Paikallinen pääte ei voi lukea komentotulkin käynnistystiedostoja (<code>~/.zshrc</code>, <code>~/.bashrc</code> …) ja käyttää rajoitettua kuorta — SSH-yhteydet eivät ole vaarassa.</p>
+<h2>Vinkkejä</h2>
+<ul><li>Ryhmittele laitteet luettelossa, jotta suuret laitekannat pysyvät siistinä.</li><li>Nimeä välilehdet uudelleen (kaksoisnapsautus), jotta pitkät istunnot erottuvat.</li><li>Käytä jakoja seurataksesi lokeja yhdessä paneelissa ja työskennelläksesi toisessa.</li></ul>
+<hr>
+<p><i>OceanTerm — automaattisesti luotu opas</i></p>
+</body>
+</html>

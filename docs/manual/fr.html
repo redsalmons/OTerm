@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Manuel OceanTerm</title>
+</head>
+<body>
+<h1>Manuel OceanTerm</h1>
+<p>OceanTerm est une application de terminal pour les connexions SSH et les shells locaux, avec onglets, panneaux fractionnés et transfert de fichiers.</p>
+<h2>Fenêtre principale</h2>
+<img src="img/main_window.png"><br><ul><li><b>Bouton menu</b> (en haut à gauche) : ouvre les Réglages, la liste des appareils et cette aide.</li><li><b>Onglets</b> : chaque onglet est une session de terminal. L'onglet bleu est l'actif.</li><li>Bouton <b>+</b> : ouvre un nouvel onglet de terminal local.</li><li><b>Zone terminal</b> : affichage et saisie de la session active.</li></ul>
+<h2>Se connecter à un appareil</h2>
+<ul><li>Ouvrez la <b>liste des appareils</b> depuis le bouton menu et cliquez un appareil pour ouvrir une session SSH dans un nouvel onglet.</li><li>Pour ajouter un appareil, renseignez <b>nom, nom d'utilisateur, adresse hôte, port</b> (22 par défaut), <b>groupe</b> et un mode d'authentification — <b>mot de passe</b> ou <b>clé privée</b> — puis enregistrez.</li><li>Un onglet <b>terminal local</b> exécute un shell sur cet ordinateur. Il s'ouvre par défaut au lancement et via le bouton <b>+</b>.</li></ul><br><img src="img/device_list.png">
+<h2>Onglets</h2>
+<ul><li>Cliquez un onglet pour basculer ; cliquez <b>×</b> pour le fermer. Fermer le dernier onglet ouvre un nouveau terminal local.</li><li><b>Double-cliquez</b> le libellé d'un onglet pour le renommer.</li><li><b>Faites glisser</b> un onglet pour le réorganiser — il suit le curseur et une ligne bleue marque la position de dépôt.</li><li>Quand les onglets ne tiennent plus, le menu <b>≡</b> liste ceux qui sont masqués ; cliquez-en un pour l'activer.</li></ul><img src="img/tabs_strip.png"><p><i>Faites glisser un onglet pour le réorganiser</i></p>
+<h2>Utiliser le terminal</h2>
+<ul><li>Le texte est affiché avec le thème choisi. Faites défiler l'historique à la <b>molette</b> ; taper ou appuyer sur une touche ramène en bas. <b>Ctrl+Origine</b> / <b>Ctrl+Fin</b> vont en haut / en bas.</li><li><b>Sélectionnez</b> du texte en le faisant glisser — la sélection suit les lignes entières. Copiez avec le raccourci prévu.</li><li><b>Clic droit</b> pour le menu contextuel : Copier, Coller, Division horizontale, Division verticale, Fermer le panneau.</li><li>Le collage est limité à 64 Ko de texte.</li></ul>
+<h2>Panneaux fractionnés</h2>
+<p>Faites un <b>clic droit</b> dans un terminal et choisissez <b>Division horizontale</b> ou <b>Division verticale</b> pour diviser le panneau. Chaque panneau est un terminal indépendant. Choisissez <b>Fermer le panneau</b> pour le supprimer et récupérer l'espace.</p><br><img src="img/split_panes.png">
+<h2>Transfert de fichiers (sessions SSH)</h2>
+<p>Dans une session SSH, tapez <code>download</code> ou <code>upload</code> puis appuyez sur <b>Entrée</b>. OceanTerm intercepte la commande et ouvre la boîte de dialogue de transfert au lieu de l'envoyer au shell distant.</p><ul><li>La boîte affiche côte à côte les fichiers <b>locaux</b> et <b>distant</b>.</li><li>Sélectionnez les fichiers à transférer ; la progression et le résultat de chaque tâche sont listés.</li></ul><br><img src="img/file_transfer.png">
+<h2>Réglages</h2>
+<p>Ouvrez <b>Réglages</b> depuis le bouton menu :</p><ul><li><b>Base</b> : langue (suivre le système ou choisir parmi neuf), police monospace et taille de police.</li><li><b>Thème</b> : thème de couleurs du terminal avec aperçu en direct.</li></ul><p>Le changement de langue prend effet après redémarrage de l'application.</p>
+<h2>Raccourcis clavier</h2>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>Action</th><th>macOS</th><th>Windows / Linux</th></tr><tr><td>Zoom avant / arrière</td><td>⌘ + = / -</td><td>Ctrl + = / -</td></tr><tr><td>Réinitialiser le zoom</td><td>⌘ + 0</td><td>Ctrl + 0</td></tr><tr><td>Copier la sélection</td><td>⌘C</td><td>Ctrl+C (avec sélection)</td></tr><tr><td>Coller</td><td>⌘V</td><td>Ctrl+V</td></tr><tr><td>Interrompre la commande distante</td><td>⌃C</td><td>Ctrl+C (sans sélection)</td></tr><tr><td>Défiler en haut / en bas</td><td>Ctrl+Origine / Ctrl+Fin</td><td>Ctrl+Origine / Ctrl+Fin</td></tr><tr><td>Menu contextuel</td><td>Clic droit</td><td>Clic droit</td></tr></table>
+<h2>Remarques sur la version App Store</h2>
+<p>La version Mac App Store s'exécute dans le <b>sandbox</b>. Le terminal local ne peut pas lire vos fichiers de démarrage du shell (<code>~/.zshrc</code>, <code>~/.bashrc</code>…) et utilise un shell limité — les connexions SSH ne sont pas affectées.</p>
+<h2>Conseils</h2>
+<ul><li>Regroupez les appareils dans la liste pour gérer facilement un grand parc.</li><li>Renommez les onglets (double-clic) pour repérer les sessions longues.</li><li>Utilisez les divisions pour surveiller des journaux dans un panneau et travailler dans l'autre.</li></ul>
+<hr>
+<p><i>OceanTerm — manuel généré</i></p>
+</body>
+</html>

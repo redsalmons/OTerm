@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>OceanTerm User Manual</title>
+</head>
+<body>
+<h1>OceanTerm User Manual</h1>
+<p>OceanTerm is a terminal application for SSH connections and local shells, with tabs, split panes and file transfer.</p>
+<h2>Main window</h2>
+<img src="img/main_window.png"><br><ul><li><b>Menu button</b> (top-left): opens Settings, the device list and this Help.</li><li><b>Tabs</b>: each tab is one terminal session. The blue tab is the active one.</li><li><b>+</b> button: opens a new local terminal tab.</li><li><b>Terminal area</b>: the active session's output and input.</li></ul>
+<h2>Connecting to a device</h2>
+<ul><li>Open the <b>device list</b> from the menu button and click a device to open an SSH session in a new tab.</li><li>To add a device, fill in <b>name, username, host address, port</b> (default 22), <b>group</b> and an auth method — <b>password</b> or <b>private key</b> — then save.</li><li>A <b>local terminal</b> tab runs a shell on this computer. It opens by default on launch and via the <b>+</b> button.</li></ul><br><img src="img/device_list.png">
+<h2>Tabs</h2>
+<ul><li>Click a tab to switch to it; click its <b>×</b> to close it. Closing the last tab opens a new local terminal.</li><li><b>Double-click</b> a tab label to rename it.</li><li><b>Drag</b> a tab left or right to reorder it — the tab follows the cursor and a blue line marks the drop position.</li><li>When tabs no longer fit, the <b>≡</b> menu lists the hidden ones; clicking one brings it to the front.</li></ul><img src="img/tabs_strip.png"><p><i>Drag a tab to reorder it</i></p>
+<h2>Using the terminal</h2>
+<ul><li>Text is rendered with the selected theme. Scroll back through history with the <b>mouse wheel</b>; typing or pressing a key returns to the bottom. <b>Ctrl+Home</b> / <b>Ctrl+End</b> jump to the top / bottom.</li><li><b>Select</b> text by dragging — selection flows across whole lines. Use the copy shortcut to put it on the clipboard.</li><li><b>Right-click</b> for a context menu: Copy, Paste, Horizontal Split, Vertical Split, Close Panel.</li><li>Pasting is limited to 64 KB of text per paste.</li></ul>
+<h2>Split panes</h2>
+<p>Right-click inside a terminal and choose <b>Horizontal Split</b> or <b>Vertical Split</b> to divide the pane. Each pane is an independent terminal with its own session input. Choose <b>Close Panel</b> to remove a pane and merge its space back.</p><br><img src="img/split_panes.png">
+<h2>File transfer (SSH sessions)</h2>
+<p>In an SSH session, type <code>download</code> or <code>upload</code> and press <b>Enter</b>. OceanTerm intercepts the command and opens the file transfer dialog instead of sending it to the remote shell.</p><ul><li>The dialog shows <b>local</b> and <b>remote</b> file lists side by side.</li><li>Select files to transfer; progress and results are listed per task.</li></ul><br><img src="img/file_transfer.png">
+<h2>Settings</h2>
+<p>Open <b>Settings</b> from the menu button:</p><ul><li><b>Basic</b>: language (follow system or pick one of nine), monospace font family and font size.</li><li><b>Theme</b>: terminal color theme with a live preview.</li></ul><p>Language changes take effect after restarting the app.</p>
+<h2>Keyboard shortcuts</h2>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>Action</th><th>macOS</th><th>Windows / Linux</th></tr><tr><td>Zoom in / out</td><td>⌘ + = / -</td><td>Ctrl + = / -</td></tr><tr><td>Reset zoom</td><td>⌘ + 0</td><td>Ctrl + 0</td></tr><tr><td>Copy selection</td><td>⌘C</td><td>Ctrl+C (with selection)</td></tr><tr><td>Paste</td><td>⌘V</td><td>Ctrl+V</td></tr><tr><td>Interrupt remote command</td><td>⌃C</td><td>Ctrl+C (no selection)</td></tr><tr><td>Scroll to top / bottom</td><td>Ctrl+Home / Ctrl+End</td><td>Ctrl+Home / Ctrl+End</td></tr><tr><td>Context menu</td><td>Right-click</td><td>Right-click</td></tr></table>
+<h2>App Store version notes</h2>
+<p>The Mac App Store build runs in the <b>sandbox</b>. The local terminal cannot read your shell startup files (<code>~/.zshrc</code>, <code>~/.bashrc</code>, …) and runs a limited shell instead — SSH connections are unaffected.</p>
+<h2>Tips</h2>
+<ul><li>Group devices in the device list to keep large inventories tidy.</li><li>Rename tabs (double-click) so long sessions are easy to spot.</li><li>Use splits to watch logs in one pane while working in another.</li></ul>
+<hr>
+<p><i>OceanTerm — generated user manual</i></p>
+</body>
+</html>

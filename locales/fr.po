@@ -360,3 +360,12 @@ msgstr "Ce dossier est indisponible ou l’accès a été refusé. Choisissez un
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "La version App Store s'exécute dans un sandbox et ne peut pas charger votre configuration locale"
+
+msgid "help"
+msgstr "Aide"
+
+msgid "userManual"
+msgstr "Manuel OceanTerm"
+
+msgid "userManualNotFound"
+msgstr "Manuel introuvable."

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>OceanTerm 使用手册</title>
+</head>
+<body>
+<h1>OceanTerm 使用手册</h1>
+<p>OceanTerm 是一款支持 SSH 连接和本地 Shell 的终端应用，具备标签页、分屏和文件传输功能。</p>
+<h2>主界面</h2>
+<img src="img/main_window.png"><br><ul><li><b>菜单按钮</b>（左上角）：打开设置、设备列表和本帮助。</li><li><b>标签页</b>：每个标签页是一个终端会话，蓝色的是当前活动标签。</li><li><b>+</b> 按钮：新建一个本地终端标签页。</li><li><b>终端区域</b>：显示当前会话的输出并接受输入。</li></ul>
+<h2>连接设备</h2>
+<ul><li>从菜单按钮打开<b>设备列表</b>，点击设备即可在新标签页中建立 SSH 会话。</li><li>添加设备需填写<b>名称、用户名、主机地址、端口</b>（默认 22）、<b>分组</b>，并选择认证方式——<b>密码</b>或<b>私钥</b>——然后保存。</li><li><b>本地终端</b>标签页在本机运行 shell，启动时默认打开，也可通过 <b>+</b> 按钮新建。</li></ul><br><img src="img/device_list.png">
+<h2>标签页</h2>
+<ul><li>点击标签页切换；点击 <b>×</b> 关闭。关闭最后一个标签页会自动新建本地终端。</li><li><b>双击</b>标签名称可重命名。</li><li><b>拖动</b>标签页可左右调整顺序——标签会跟随鼠标，蓝色竖线标示放置位置。</li><li>标签过多放不下时，<b>≡</b> 菜单列出被隐藏的标签，点击即可切换。</li></ul><img src="img/tabs_strip.png"><p><i>拖动标签页可调整顺序</i></p>
+<h2>终端操作</h2>
+<ul><li>文本按所选主题渲染。<b>滚轮</b>可向上翻看历史输出，输入或按键即回到底部；<b>Ctrl+Home</b> / <b>Ctrl+End</b> 直接跳到顶部 / 底部。</li><li><b>拖动</b>鼠标选择文本——按行流式选择。用复制快捷键放入剪贴板。</li><li><b>右键</b>弹出菜单：复制、粘贴、水平分屏、垂直分屏、关闭面板。</li><li>单次粘贴文本上限为 64 KB。</li></ul>
+<h2>分屏</h2>
+<p>在终端内<b>右键</b>选择<b>水平分屏</b>或<b>垂直分屏</b>即可拆分窗口。每个面板都是独立终端。选择<b>关闭面板</b>可移除该面板并还原空间。</p><br><img src="img/split_panes.png">
+<h2>文件传输（SSH 会话）</h2>
+<p>在 SSH 会话中输入 <code>download</code> 或 <code>upload</code> 并按 <b>Enter</b>。OceanTerm 会拦截该命令并打开文件传输对话框，而不是发给远端 shell。</p><ul><li>对话框并排显示<b>本地</b>和<b>远程</b>文件列表。</li><li>选择要传输的文件；每个任务的进度和结果都会列出。</li></ul><br><img src="img/file_transfer.png">
+<h2>设置</h2>
+<p>从菜单按钮打开<b>设置</b>：</p><ul><li><b>基础</b>：语言（跟随系统或从 9 种语言中选择）、等宽字体和字号。</li><li><b>主题</b>：终端配色主题，带实时预览。</li></ul><p>语言更改需要重启应用后生效。</p>
+<h2>键盘快捷键</h2>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>操作</th><th>macOS</th><th>Windows / Linux</th></tr><tr><td>放大 / 缩小</td><td>⌘ + = / -</td><td>Ctrl + = / -</td></tr><tr><td>重置缩放</td><td>⌘ + 0</td><td>Ctrl + 0</td></tr><tr><td>复制选区</td><td>⌘C</td><td>Ctrl+C（有选区时）</td></tr><tr><td>粘贴</td><td>⌘V</td><td>Ctrl+V</td></tr><tr><td>中断远端命令</td><td>⌃C</td><td>Ctrl+C（无选区时）</td></tr><tr><td>滚动到顶部 / 底部</td><td>Ctrl+Home / Ctrl+End</td><td>Ctrl+Home / Ctrl+End</td></tr><tr><td>右键菜单</td><td>右键</td><td>右键</td></tr></table>
+<h2>App Store 版本说明</h2>
+<p>Mac App Store 版本运行在<b>沙盒</b>中。本地终端无法读取你的 shell 启动文件（<code>~/.zshrc</code>、<code>~/.bashrc</code> 等），将运行受限的 shell——SSH 连接不受影响。</p>
+<h2>使用技巧</h2>
+<ul><li>在设备列表中给设备分组，便于管理大量主机。</li><li>双击重命名标签页，长会话更容易辨认。</li><li>用分屏一边看日志一边操作，效率更高。</li></ul>
+<hr>
+<p><i>OceanTerm — 自动生成的使用手册</i></p>
+</body>
+</html>

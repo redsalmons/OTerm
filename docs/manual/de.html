@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>OceanTerm-Benutzerhandbuch</title>
+</head>
+<body>
+<h1>OceanTerm-Benutzerhandbuch</h1>
+<p>OceanTerm ist eine Terminalanwendung für SSH-Verbindungen und lokale Shells, mit Tabs, geteilten Bereichen und Dateiübertragung.</p>
+<h2>Hauptfenster</h2>
+<img src="img/main_window.png"><br><ul><li><b>Menüschaltfläche</b> (oben links): öffnet Einstellungen, die Geräteliste und diese Hilfe.</li><li><b>Tabs</b>: jeder Tab ist eine Terminalsitzung. Der blaue Tab ist der aktive.</li><li><b>+</b>-Schaltfläche: öffnet einen neuen lokalen Terminal-Tab.</li><li><b>Terminalbereich</b>: Ausgabe und Eingabe der aktiven Sitzung.</li></ul>
+<h2>Verbindung zu einem Gerät</h2>
+<ul><li>Öffnen Sie die <b>Geräteliste</b> über die Menüschaltfläche und klicken Sie ein Gerät an, um eine SSH-Sitzung in einem neuen Tab zu öffnen.</li><li>Tragen Sie beim Hinzufügen eines Geräts <b>Name, Benutzername, Hostadresse, Port</b> (Standard 22), <b>Gruppe</b> und eine Authentifizierungsmethode — <b>Passwort</b> oder <b>privater Schlüssel</b> — ein und speichern Sie.</li><li>Ein <b>lokaler Terminal</b>-Tab führt eine Shell auf diesem Computer aus. Er öffnet standardmäßig beim Start und über die <b>+</b>-Schaltfläche.</li></ul><br><img src="img/device_list.png">
+<h2>Tabs</h2>
+<ul><li>Klicken Sie einen Tab zum Wechseln an; <b>×</b> schließt ihn. Das Schließen des letzten Tabs öffnet ein neues lokales Terminal.</li><li><b>Doppelklicken</b> Sie ein Tab-Label zum Umbenennen.</li><li><b>Ziehen</b> Sie einen Tab zum Neuordnen — er folgt dem Cursor und eine blaue Linie markiert die Ablageposition.</li><li>Wenn Tabs nicht mehr passen, listet das <b>≡</b>-Menü die ausgeblendeten; ein Klick bringt sie nach vorn.</li></ul><img src="img/tabs_strip.png"><p><i>Tab ziehen, um die Reihenfolge zu ändern</i></p>
+<h2>Terminal bedienen</h2>
+<ul><li>Text wird mit dem gewählten Theme dargestellt. Scrollen Sie mit dem <b>Mausrad</b> durch den Verlauf; Tippen oder eine Taste kehrt zum Ende zurück. <b>Strg+Pos1</b> / <b>Strg+Ende</b> springen nach oben / unten.</li><li><b>Markieren</b> Sie Text per Ziehen — zeilenweise Fließauswahl. Kopieren Sie mit der Kopierfunktion.</li><li><b>Rechtsklick</b> öffnet das Kontextmenü: Kopieren, Einfügen, Horizontale Teilung, Vertikale Teilung, Bereich schließen.</li><li>Einfügen ist auf 64 KB Text pro Vorgang begrenzt.</li></ul>
+<h2>Geteilte Bereiche</h2>
+<p>Klicken Sie mit der <b>rechten Maustaste</b> in ein Terminal und wählen Sie <b>Horizontale Teilung</b> oder <b>Vertikale Teilung</b>. Jeder Bereich ist ein eigenständiges Terminal. <b>Bereich schließen</b> entfernt einen Bereich und gibt den Platz frei.</p><br><img src="img/split_panes.png">
+<h2>Dateiübertragung (SSH-Sitzungen)</h2>
+<p>Geben Sie in einer SSH-Sitzung <code>download</code> oder <code>upload</code> ein und drücken Sie <b>Enter</b>. OceanTerm fängt den Befehl ab und öffnet den Dateiübertragungsdialog, statt ihn an die Remote-Shell zu senden.</p><ul><li>Der Dialog zeigt <b>lokale</b> und <b>Remote</b>-Dateilisten nebeneinander.</li><li>Wählen Sie Dateien zum Übertragen; Fortschritt und Ergebnis jeder Aufgabe werden aufgelistet.</li></ul><br><img src="img/file_transfer.png">
+<h2>Einstellungen</h2>
+<p>Öffnen Sie <b>Einstellungen</b> über die Menüschaltfläche:</p><ul><li><b>Basis</b>: Sprache (System folgen oder eine von neun wählen), Monospace-Schriftart und Schriftgröße.</li><li><b>Theme</b>: Terminal-Farbschema mit Live-Vorschau.</li></ul><p>Sprachänderungen werden nach einem Neustart der App wirksam.</p>
+<h2>Tastenkürzel</h2>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>Aktion</th><th>macOS</th><th>Windows / Linux</th></tr><tr><td>Vergrößern / Verkleinern</td><td>⌘ + = / -</td><td>Strg + = / -</td></tr><tr><td>Zoom zurücksetzen</td><td>⌘ + 0</td><td>Strg + 0</td></tr><tr><td>Auswahl kopieren</td><td>⌘C</td><td>Strg+C (bei Auswahl)</td></tr><tr><td>Einfügen</td><td>⌘V</td><td>Strg+V</td></tr><tr><td>Remote-Befehl abbrechen</td><td>⌃C</td><td>Strg+C (ohne Auswahl)</td></tr><tr><td>Nach oben / unten scrollen</td><td>Strg+Pos1 / Strg+Ende</td><td>Strg+Pos1 / Strg+Ende</td></tr><tr><td>Kontextmenü</td><td>Rechtsklick</td><td>Rechtsklick</td></tr></table>
+<h2>Hinweise zur App-Store-Version</h2>
+<p>Die Mac-App-Store-Version läuft in einer <b>Sandbox</b>. Das lokale Terminal kann Ihre Shell-Startdateien (<code>~/.zshrc</code>, <code>~/.bashrc</code> …) nicht lesen und verwendet eine eingeschränkte Shell — SSH-Verbindungen sind nicht betroffen.</p>
+<h2>Tipps</h2>
+<ul><li>Gruppieren Sie Geräte in der Geräteliste für große Bestände.</li><li>Benennen Sie Tabs per Doppelklick um, damit lange Sitzungen leicht zu finden sind.</li><li>Nutzen Sie Teilungen, um Logs in einem Bereich zu verfolgen und in einem anderen zu arbeiten.</li></ul>
+<hr>
+<p><i>OceanTerm — automatisch erstelltes Handbuch</i></p>
+</body>
+</html>

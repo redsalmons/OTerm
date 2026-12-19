@@ -379,3 +379,12 @@ msgstr "匹配 %d / 共 %d 台设备"
 
 msgid "sandboxLocalTerminalNotice"
 msgstr "App Store 版本运行在沙盒中，无法加载您的本地配置"
+
+msgid "help"
+msgstr "帮助"
+
+msgid "userManual"
+msgstr "OceanTerm 使用手册"
+
+msgid "userManualNotFound"
+msgstr "未找到使用手册。"

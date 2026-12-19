@@ -76,6 +76,7 @@ set(SOURCES
     src/SplitterPanel.cpp
     src/RootPanel.cpp
     src/CommandInterceptor.cpp
+    src/UserManualDialog.cpp
 )
 
 if(WIN32)
@@ -141,7 +142,7 @@ else()
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
     execute_process(
-        COMMAND ${WX_CONFIG_EXECUTABLE} --libs core,base,gl,net,adv
+        COMMAND ${WX_CONFIG_EXECUTABLE} --libs core,base,gl,net,adv,html
         OUTPUT_VARIABLE WX_LIBS
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
@@ -250,5 +251,14 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/locales)
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_CURRENT_SOURCE_DIR}/locales
         $<TARGET_FILE_DIR:OceanTerm>/locales
+    )
+endif()
+
+# Copy user manual (HTML + images) next to the executable / into app bundles
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/docs/manual)
+    add_custom_command(TARGET OceanTerm POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/docs/manual
+        $<TARGET_FILE_DIR:OceanTerm>/manual
     )
 endif()
