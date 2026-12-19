@@ -45,7 +45,7 @@
 
 - **服务端 = 哑存储**：只管鉴权（HMAC 签名）和按命名空间存取 JSON 密文，不理解内容、不记用户。
 - **所有信任判断在客户端**：成员资格验证、加解密、合并都在本机完成。
-- **服务端代码开源**（仓库 `server/`），用户可自建到任意 HTTPS 服务或局域网。
+- **服务端代码开源**（仓库 `cfserver/`），用户可自建到任意 HTTPS 服务或局域网。
 
 ### 部署形态
 
@@ -378,7 +378,7 @@ src/sync/
 ## 13. 实施顺序
 
 ```text
-Step 1  server/：SPEC.md + Worker 实现 + D1 schema + wrangler.toml
+Step 1  cfserver/：SPEC.md + Worker 实现 + D1 schema + wrangler.toml
         （本地 wrangler dev 自测；部署由维护者执行）
 Step 2  CryptoUtils（RSA/AES-GCM/HKDF/base64）+ SyncStore/SyncCloud/SyncManifest/SyncState
 Step 3  SyncMembers（密钥对生成、自签、背书、链验证）
