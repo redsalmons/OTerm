@@ -968,6 +968,7 @@ void ConnectInfo::OnPaint(wxPaintEvent& event)
 
     const UiPalette pal = CurrentUiPalette();
     wxColour backgroundColour;
+    wxColour textColour = pal.textPrimary;
 
     wxColour borderColour = pal.tabBorder;
 
@@ -975,7 +976,8 @@ void ConnectInfo::OnPaint(wxPaintEvent& event)
 
     if (m_isActive) {
 
-        backgroundColour = pal.tabActive;
+        backgroundColour = pal.accent;
+        textColour = wxColour(255, 255, 255);
 
     } else if (m_isHovered) {
 
@@ -1013,11 +1015,11 @@ void ConnectInfo::OnPaint(wxPaintEvent& event)
 
     m_label->SetBackgroundColour(backgroundColour);
 
-    m_label->SetForegroundColour(pal.textPrimary);
+    m_label->SetForegroundColour(textColour);
 
     m_closeButton->SetBackgroundColour(backgroundColour);
 
-    m_closeButton->SetForegroundColour(pal.textPrimary);
+    m_closeButton->SetForegroundColour(textColour);
 
 
 
@@ -1085,8 +1087,8 @@ void ConnectInfo::OnLabelDoubleClick(wxMouseEvent& event) {
     
     // Match label appearance
     const UiPalette pal = CurrentUiPalette();
-    m_labelEditor->SetForegroundColour(pal.textPrimary);
-    m_labelEditor->SetBackgroundColour(m_isActive ? pal.tabActive : pal.tabIdle);
+    m_labelEditor->SetForegroundColour(m_isActive ? wxColour(255, 255, 255) : pal.textPrimary);
+    m_labelEditor->SetBackgroundColour(m_isActive ? pal.accent : pal.tabIdle);
     wxFont labelFont = m_label->GetFont();
     m_labelEditor->SetFont(labelFont);
     
