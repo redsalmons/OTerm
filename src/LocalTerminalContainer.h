@@ -4,6 +4,7 @@
 #include <wx/wx.h>
 #include <wx/timer.h>
 #include <mutex>
+#include <string>
 #ifndef _WIN32
 #include <wx/evtloopsrc.h>
 #endif
@@ -57,6 +58,7 @@ private:
     void UpdateBackBuffer();
     void SwapBuffers();
     void TriggerDamage();
+    void FilterSandboxNoise(const char* data, int len);
 
 private:
     LocalTerminalManager m_terminalManager;
@@ -73,6 +75,12 @@ private:
     int m_rows;
     int m_cols;
     bool m_hasDamage;
+
+    // App Sandbox (App Store) builds: the shell runs degraded — no user
+    // config, no job control (tty ioctls denied). Used to enable the PTY
+    // noise filter and the direct SIGINT path for Ctrl+C.
+    bool m_sandboxed = false;
+    std::string m_noisePending;
 
 #ifdef _WIN32
     // Poll timer (Windows fallback)

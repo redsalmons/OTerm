@@ -1,11 +1,60 @@
 #include "LocalTerminalContainer.h"
 #include "SSHManager.h"
 #include "TerminalTheme.h"
+#include "TranslationHelper.h"
+#ifdef __APPLE__
+#include "MacFolderAccess.h"
+#endif
 #include <fstream>
 #include <filesystem>
 #include <iostream>
+#include <cstring>
 
 #define CONTAINER_LOG(msg) ((void)0)
+
+namespace {
+
+// Lines shells print when job control cannot be initialized under the App
+// Sandbox (tty ioctls such as TIOCSPGRP are denied).
+const char* kNoiseSubstrings[] = {
+    "can't set tty pgrp",
+    "cannot set terminal process group",
+    "no job control in this shell",
+    // Apple's bash prints this nag whenever the account shell is zsh,
+    // even for non-login shells; it cannot be disabled.
+    "The default interactive shell is now zsh",
+    "To update your account to use zsh",
+    "For more details, please visit https://support.apple.com/kb/HT208050",
+};
+
+bool IsSandboxNoiseLine(const std::string& line) {
+    for (const char* s : kNoiseSubstrings) {
+        if (line.find(s) != std::string::npos) return true;
+    }
+    return false;
+}
+
+// Decide whether an incomplete trailing line could still grow into a noise
+// line: it may be a prefix of a noise substring, end with a partial noise
+// substring, or start with a shell prompt prefix like "zsh: ".
+bool CouldBecomeNoiseLine(const std::string& tail) {
+    if (tail.empty()) return false;
+    static const char* kShellPrefixes[] = {"zsh:", "bash:", "sh:", "dash:", "ksh:", "fish:"};
+    for (const char* p : kShellPrefixes) {
+        size_t n = std::strlen(p);
+        if (tail.size() <= n && std::strncmp(tail.data(), p, tail.size()) == 0) return true;
+    }
+    for (const char* s : kNoiseSubstrings) {
+        size_t slen = std::strlen(s);
+        size_t maxCheck = std::min(tail.size(), slen - 1);
+        for (size_t k = 1; k <= maxCheck; ++k) {
+            if (std::memcmp(tail.data() + tail.size() - k, s, k) == 0) return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
 
 LocalTerminalContainer::LocalTerminalContainer(int rows, int cols, const std::string& shell)
     : m_terminalManager(),
@@ -30,6 +79,21 @@ LocalTerminalContainer::LocalTerminalContainer(int rows, int cols, const std::st
     if (!m_terminalManager.Start(shell)) {
         std::cerr << "LocalTerminalContainer: Failed to start LocalTerminalManager" << std::endl;
     }
+
+#ifdef __APPLE__
+    m_sandboxed = MacFolderAccess::IsSandboxed();
+    // Sandboxed (App Store) builds cannot read the user's shell config
+    // (~/.zshrc etc.) because child processes inherit the sandbox. Print a
+    // notice into the terminal itself instead of a modal dialog.
+    if (m_sandboxed) {
+        const std::string notice = TranslationHelper::Tr("sandboxLocalTerminalNotice").ToStdString();
+        const std::string line = "\r\n" + notice + "\r\n";
+        m_vtermManager.write_input(line.data(), static_cast<int>(line.size()));
+        m_vtermManager.flush_damage();
+        UpdateBackBuffer();
+        TriggerDamage();
+    }
+#endif
 
 #ifdef _WIN32
     // Timer setup
@@ -127,6 +191,13 @@ void LocalTerminalContainer::StopTerminal() {
 
 void LocalTerminalContainer::QueueInput(const std::string& input) {
     if (input.empty()) return;
+#ifdef __APPLE__
+    if (m_sandboxed && input == "\x03") {
+        // Under the sandbox the tty's foreground pgrp is never set, so \x03
+        // produces no SIGINT. Signal the shell's process group directly.
+        m_terminalManager.SendInterrupt();
+    }
+#endif
     m_terminalManager.Write(input.c_str(), input.length());
 }
 
@@ -233,13 +304,27 @@ void LocalTerminalContainer::ProcessRead() {
 
     char buffer[8192];
     bool has_data = false;
+    bool budget_exhausted = false;
+    // Cap bytes processed per pass so heavy output yields the UI thread
+    // between chunks and the canvas can repaint progressively.
+    static constexpr size_t kMaxBytesPerPass = 256 * 1024;
+    size_t budget = kMaxBytesPerPass;
 
     // Read loop (since it's non-blocking PeekNamedPipe)
     while (true) {
         int bytesRead = m_terminalManager.Read(buffer, sizeof(buffer));
         if (bytesRead > 0) {
-            m_vtermManager.write_input_no_flush(buffer, bytesRead);
+            if (m_sandboxed) {
+                FilterSandboxNoise(buffer, bytesRead);
+            } else {
+                m_vtermManager.write_input_no_flush(buffer, bytesRead);
+            }
             has_data = true;
+            if ((size_t)bytesRead >= budget) {
+                budget_exhausted = true;
+                break;
+            }
+            budget -= (size_t)bytesRead;
         } else if (bytesRead == -2) {
             // EAGAIN / No data available
             break;
@@ -264,6 +349,43 @@ void LocalTerminalContainer::ProcessRead() {
         UpdateBackBuffer();
         TriggerDamage();
         m_hasDamage = false;
+    }
+
+    // Continue draining on the next event loop iteration if the budget ran out.
+    if (budget_exhausted) {
+        CallAfter([this]() {
+            if (m_terminalManager.IsRunning()) {
+                ProcessRead();
+            }
+        });
+    }
+}
+
+void LocalTerminalContainer::FilterSandboxNoise(const char* data, int len) {
+    m_noisePending.append(data, len);
+
+    std::string clean;
+    size_t pos = 0;
+    for (;;) {
+        size_t nl = m_noisePending.find('\n', pos);
+        if (nl == std::string::npos) break;
+        const size_t lineStart = pos;
+        pos = nl + 1;
+        if (!IsSandboxNoiseLine(m_noisePending.substr(lineStart, pos - lineStart))) {
+            clean.append(m_noisePending, lineStart, pos - lineStart);
+        }
+    }
+    m_noisePending.erase(0, pos);
+
+    // Flush the incomplete tail unless it could still grow into a noise
+    // line; cap the hold so prompts without newlines are not delayed.
+    if (!CouldBecomeNoiseLine(m_noisePending) || m_noisePending.size() > 512) {
+        clean += m_noisePending;
+        m_noisePending.clear();
+    }
+
+    if (!clean.empty()) {
+        m_vtermManager.write_input_no_flush(clean.data(), static_cast<int>(clean.size()));
     }
 }
 

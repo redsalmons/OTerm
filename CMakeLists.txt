@@ -157,12 +157,14 @@ else()
             src/MacTitleBar.mm
             src/MacKeyMonitor.mm
             src/MacIMEProxy.mm
+            src/MacFolderAccess.mm
         )
     endif()
 
     add_executable(OceanTerm ${SOURCES})
 
     if(APPLE)
+        set_source_files_properties(src/MacFolderAccess.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
         set_source_files_properties(src/MacTitleBar.mm src/MacKeyMonitor.mm src/MacIMEProxy.mm PROPERTIES COMPILE_FLAGS "-x objective-c++")
     endif()
 

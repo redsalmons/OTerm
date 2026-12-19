@@ -18,6 +18,7 @@ public:
     bool Write(const char* data, size_t len);
     int Read(char* buffer, size_t len);
     void Resize(int rows, int cols);
+    void SendInterrupt();
     bool IsRunning() const { return m_running; }
 
 #ifndef _WIN32

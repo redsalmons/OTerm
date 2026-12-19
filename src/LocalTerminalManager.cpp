@@ -20,6 +20,7 @@
 #ifdef __APPLE__
 #include <util.h>
 #include <sys/ioctl.h>
+#include "MacFolderAccess.h"
 #elif defined(__linux__)
 #include <pty.h>
 #include <sys/ioctl.h>
@@ -189,6 +190,15 @@ bool LocalTerminalManager::Start(const std::string& shell) {
         actualShell = getenv("SHELL") ? getenv("SHELL") : "/bin/bash";
     }
 
+#ifdef __APPLE__
+    const bool sandboxed = MacFolderAccess::IsSandboxed();
+    if (sandboxed) {
+        // Sandboxed shells cannot initialize job control or ZLE (tty ioctls
+        // are denied). Use bash, which degrades more gracefully than zsh.
+        actualShell = "/bin/bash";
+    }
+#endif
+
     // Open PTY
 #if defined(__APPLE__)
     if (openpty(&m_masterFd, &m_slaveFd, nullptr, nullptr, nullptr) == -1) {
@@ -232,8 +242,15 @@ bool LocalTerminalManager::Start(const std::string& shell) {
             chdir(home);
         }
 
-        // Set TERM environment variable
+        // Set TERM environment variable. Under the App Sandbox the shell
+        // cannot initialize job control / ZLE (tty ioctls are denied), which
+        // leaves the kernel echo enabled and produces garbled double echo.
+        // TERM=dumb makes zsh/bash fall back to plain canonical mode.
+#ifdef __APPLE__
+        setenv("TERM", sandboxed ? "dumb" : "xterm-256color", 1);
+#else
         setenv("TERM", "xterm-256color", 1);
+#endif
 
         // Execute shell as a login shell (argv[0] starting with '-') so profiles like .zshrc are loaded
         std::string shellName = actualShell;
@@ -242,6 +259,15 @@ bool LocalTerminalManager::Start(const std::string& shell) {
             shellName = shellName.substr(lastSlash + 1);
         }
         std::string loginShellName = "-" + shellName;
+
+#ifdef __APPLE__
+        if (sandboxed) {
+            // The sandbox denies reads of /etc/profile and ~/.bashrc anyway;
+            // skip all startup files and the login-shell nag entirely.
+            execl("/bin/bash", "bash", "--noprofile", "--norc", "--noediting", nullptr);
+            _exit(1);
+        }
+#endif
 
         execl(actualShell.c_str(), loginShellName.c_str(), nullptr);
         _exit(1);
@@ -362,6 +388,18 @@ int LocalTerminalManager::Read(char* buffer, size_t len) {
     return result; // >0 data, 0 EOF
 #else
     return -1;
+#endif
+}
+
+void LocalTerminalManager::SendInterrupt() {
+#if !defined(_WIN32)
+    // The child called setsid(), so its pgid equals its pid. Signaling the
+    // negative pid hits the shell and its foreground children, matching what
+    // a terminal \x03 would do. Needed under the App Sandbox where the tty's
+    // foreground pgrp can never be set, so \x03 generates no signal.
+    if (m_running && m_childPid > 0) {
+        kill(-m_childPid, SIGINT);
+    }
 #endif
 }
 
