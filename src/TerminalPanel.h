@@ -3,6 +3,8 @@
 
 #include <wx/wx.h>
 #include <wx/splitter.h>
+#include <wx/timer.h>
+#include <chrono>
 #include "ITerminalContainer.h"
 #include "LocalTerminalContainer.h"
 #include "TermGLCanvas.h"
@@ -70,6 +72,8 @@ private:
     void OnClosePanel(wxCommandEvent& event);
     void OnSize(wxSizeEvent& event);
     void OnKeyDown(wxKeyEvent& event);
+    void UpdateCanvasFromTerminalNow();
+    void OnCanvasUpdateTimer(wxTimerEvent& event);
 
     std::unique_ptr<ITerminalContainer> m_terminalContainer;
     TermGLCanvas* m_canvas;
@@ -77,6 +81,12 @@ private:
     EventProxyPtr m_eventProxy;
     int m_prevRows = 0;
     int m_prevCols = 0;
+
+    // Canvas update throttle: coalesce bursts of damage events into ~30fps
+    std::chrono::steady_clock::time_point m_lastCanvasUpdate{};
+    bool m_canvasUpdatePending = false;
+    wxTimer m_canvasUpdateTimer;
+    static const int CANVAS_UPDATE_TIMER_ID = 30001;
 
     // Input buffer for command interception
     std::string m_inputBuffer;

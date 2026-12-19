@@ -580,12 +580,22 @@ void SSHTerminalContainer::ProcessSSHData() {
 
     char buffer[65536];
     bool has_data = false;
+    bool budget_exhausted = false;
+    // Cap bytes processed per pass so heavy output yields the UI thread
+    // between chunks and the canvas can repaint progressively.
+    static constexpr size_t kMaxBytesPerPass = 256 * 1024;
+    size_t budget = kMaxBytesPerPass;
 
     while (true) {
         int rc = libssh2_channel_read(m_sshChannel, buffer, sizeof(buffer));
         if (rc > 0) {
             m_vtermManager.write_input_no_flush(buffer, rc);
             has_data = true;
+            if ((size_t)rc >= budget) {
+                budget_exhausted = true;
+                break;
+            }
+            budget -= (size_t)rc;
         } else if (rc == LIBSSH2_ERROR_EAGAIN) {
             break;
         } else if (rc == 0) {
@@ -609,6 +619,16 @@ void SSHTerminalContainer::ProcessSSHData() {
         m_vtermManager.flush_damage();
         UpdateBackBuffer();
         TriggerDamage();
+    }
+
+    // More data may remain in libssh2's internal buffers even when the
+    // socket is no longer readable, so schedule an explicit continuation.
+    if (budget_exhausted) {
+        CallAfter([this]() {
+            if (m_sshState == SSH_READY && m_sshChannel) {
+                ProcessSSHData();
+            }
+        });
     }
 
     if (m_sshChannel && libssh2_channel_eof(m_sshChannel)) {

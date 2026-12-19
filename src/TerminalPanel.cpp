@@ -35,6 +35,8 @@ TerminalPanel::TerminalPanel(wxWindow* parent, std::unique_ptr<ITerminalContaine
     Bind(wxEVT_SIZE, &TerminalPanel::OnSize, this);
     Bind(wxEVT_KEY_DOWN, &TerminalPanel::OnKeyDown, this);
     Bind(wxEVT_COMMAND_MENU_SELECTED, &TerminalPanel::OnFileTransferRequest, this);
+    m_canvasUpdateTimer.SetOwner(this, CANVAS_UPDATE_TIMER_ID);
+    Bind(wxEVT_TIMER, &TerminalPanel::OnCanvasUpdateTimer, this, CANVAS_UPDATE_TIMER_ID);
     
     // Don't bind menu events - TermGLCanvas will handle split
     // Bind(wxEVT_MENU, &TerminalPanel::OnHorizontalSplit, this, ID_HORIZONTAL_SPLIT);
@@ -463,6 +465,34 @@ void TerminalPanel::OnSize(wxSizeEvent& event) {
 }
 
 void TerminalPanel::UpdateCanvasFromTerminal() {
+    // Throttle canvas rebuilds to ~30fps. Calls arriving faster than the
+    // interval are coalesced: a single pending timer flush renders the
+    // latest buffer once the interval elapses.
+    auto now = std::chrono::steady_clock::now();
+    auto elapsed = now - m_lastCanvasUpdate;
+    constexpr auto kMinInterval = std::chrono::milliseconds(33);
+
+    if (elapsed >= kMinInterval) {
+        m_lastCanvasUpdate = now;
+        UpdateCanvasFromTerminalNow();
+        return;
+    }
+
+    if (!m_canvasUpdatePending) {
+        m_canvasUpdatePending = true;
+        auto delay = std::chrono::duration_cast<std::chrono::milliseconds>(kMinInterval - elapsed).count();
+        m_canvasUpdateTimer.Start(static_cast<int>(delay) + 1, wxTIMER_ONE_SHOT);
+    }
+}
+
+void TerminalPanel::OnCanvasUpdateTimer(wxTimerEvent& event) {
+    m_canvasUpdatePending = false;
+    m_lastCanvasUpdate = std::chrono::steady_clock::now();
+    UpdateCanvasFromTerminalNow();
+    event.Skip();
+}
+
+void TerminalPanel::UpdateCanvasFromTerminalNow() {
     if (!m_canvas) return;
     
     ScreenBuffer local_buffer;
