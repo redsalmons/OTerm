@@ -9,6 +9,13 @@ database_name = "oterm-sync"
 database_id = "FILL_ME"
 migrations_dir = "migrations"
 
+# Ed25519 public key (hex) that gates space creation — see SPEC.md §1.1.
+# Official deployments use the OTerm issuer public key distributed with
+# the client. Generate a dev keypair with: node tools/keygen.mjs genkey
+# (the private key NEVER belongs here or anywhere near this repo).
+[vars]
+LICENSE_PUBKEY = "e40ef72ecc5bf6afd2feadfdd54e47c23849bc651784d9135967f0c530512d3a"
+
 # Optional: daily cleanup of expired pairing codes
 # [triggers]
 # crons = ["17 * * * *"]

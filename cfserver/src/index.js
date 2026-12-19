@@ -10,6 +10,8 @@
  * API: see SPEC.md
  */
 
+import { ed25519 } from "@noble/curves/ed25519.js";
+
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const MAX_OBJECT_BYTES = 1024 * 1024;        // 1 MB per object
 const PAIR_TTL_SECONDS = 600;                // pairing code lifetime
@@ -17,6 +19,7 @@ const CLAIM_MAX_PER_MINUTE = 20;             // per-IP claim rate limit
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
 const OBJECT_NAMES = new Set(["devices", "settings", "keys"]);
 const NS_PATTERN = /^[0-9a-f]{32}$/;
+const LICENSE_PATTERN = /^OT-([A-Za-z2-7]+)-([A-Za-z2-7]+)$/;
 
 function respond(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -26,8 +29,9 @@ function fail(code, status) {
   return respond({ error: code }, status);
 }
 
-async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+async function sha256Hex(data) {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -36,23 +40,82 @@ function getSecret(request) {
   return s && s.length >= 16 && s.length <= 128 ? s : null;
 }
 
+const B32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function base32Decode(text) {
+  let bits = 0, value = 0;
+  const out = new Uint8Array(Math.floor(text.length * 5 / 8));
+  let i = 0;
+  for (const ch of text.toUpperCase()) {
+    const idx = B32_ALPHABET.indexOf(ch);
+    if (idx === -1) return null;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) { out[i++] = (value >>> (bits - 8)) & 0xff; bits -= 8; }
+  }
+  return out.subarray(0, i);
+}
+
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
+}
+
 /**
- * Verify the bearer secret for a namespace. On first contact the hash is
- * registered (namespace bootstrap); afterwards it must match.
+ * License gate for space creation (first contact with an unknown ns).
+ * Returns the license-id hash on success, or a failure Response.
+ * Layout: OT-<base32(payload)>-<base32(ed25519 sig)>;
+ * payload (15 bytes): version:u8 | lid:8B | feat:u16 BE | issued_days:u32 BE.
  */
-async function authorize(env, ns, secret) {
-  if (!secret) return false;
+async function checkLicense(env, request, ns) {
+  if (!env.LICENSE_PUBKEY) return fail("license_required", 401);
+  const key = request.headers.get("X-OT-License");
+  if (!key) return fail("license_required", 401);
+
+  const m = LICENSE_PATTERN.exec(key);
+  const payload = m ? base32Decode(m[1]) : null;
+  const sig = m ? base32Decode(m[2]) : null;
+  const valid = payload && payload.length === 15 && payload[0] === 1 &&
+                sig && sig.length === 64 &&
+                ed25519.verify(sig, payload, hexToBytes(env.LICENSE_PUBKEY));
+  if (!valid) return fail("license_invalid", 403);
+
+  const lidHash = await sha256Hex(payload.subarray(1, 9));
+  const bound = await env.DB.prepare(
+    "SELECT ns FROM license_spaces WHERE lid_hash = ?"
+  ).bind(lidHash).first();
+  if (bound && bound.ns !== ns) return fail("license_in_use", 409);
+  return lidHash;
+}
+
+/**
+ * Verify the bearer secret for a namespace. Returns null on success or a
+ * failure Response. On first contact the hash is registered (namespace
+ * bootstrap); a valid signed license is required to create the space.
+ */
+async function authorize(env, request, ns) {
+  const secret = getSecret(request);
+  if (!secret) return fail("unauthorized", 401);
   const hash = await sha256Hex(secret);
   const row = await env.DB.prepare(
     "SELECT secret_hash FROM spaces WHERE ns = ?"
   ).bind(ns).first();
-  if (!row) {
-    await env.DB.prepare(
+  if (row) return row.secret_hash === hash ? null : fail("unauthorized", 401);
+
+  const lidHash = await checkLicense(env, request, ns);
+  if (lidHash instanceof Response) return lidHash;
+
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.batch([
+    env.DB.prepare(
       "INSERT INTO spaces (ns, secret_hash, created_at) VALUES (?, ?, ?)"
-    ).bind(ns, hash, Math.floor(Date.now() / 1000)).run();
-    return true;
-  }
-  return row.secret_hash === hash;
+    ).bind(ns, hash, now),
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO license_spaces (lid_hash, ns, bound_at) VALUES (?, ?, ?)"
+    ).bind(lidHash, ns, now),
+  ]);
+  return null;
 }
 
 function randomCode() {
@@ -138,7 +201,8 @@ async function handlePair(env, request) {
   const { ns, payload } = data || {};
   if (typeof ns !== "string" || !NS_PATTERN.test(ns)) return fail("bad_ns", 400);
   if (typeof payload !== "string" || payload.length > 8192) return fail("bad_payload", 400);
-  if (!(await authorize(env, ns, getSecret(request)))) return fail("unauthorized", 401);
+  const denied = await authorize(env, request, ns);
+  if (denied) return denied;
 
   const expires = Math.floor(Date.now() / 1000) + PAIR_TTL_SECONDS;
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -219,8 +283,8 @@ export default {
 
       if (parts[0] === "v1" && parts.length >= 3 && NS_PATTERN.test(parts[1])) {
         const ns = parts[1];
-        const secret = getSecret(request);
-        if (!(await authorize(env, ns, secret))) return fail("unauthorized", 401);
+        const denied = await authorize(env, request, ns);
+        if (denied) return denied;
         await lazyCleanup(env);
 
         if (parts[2] === "manifest" && parts.length === 3) {

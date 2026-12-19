@@ -17,6 +17,7 @@ Errors: `{"error": "<code>"}` with appropriate HTTP status.
 |---|---|
 | `ns` | Namespace id — 32-char lowercase hex (16 random bytes). Identifies a sync space. |
 | `sync_secret` | Bearer credential — random string (16–128 chars). Grants read/write to the space. |
+| `license_key` | Signed license token — gates space creation on hosted deployments (see §1.1). |
 | object | Named JSON blob per space: `manifest`, `keys`, `devices`, `settings` |
 | pairing code | One-time short code (`XXXX-XXXX`) exchanged for a pairing payload |
 
@@ -29,8 +30,55 @@ X-OT-Secret: <sync_secret>
 - The server stores only `SHA256(sync_secret)` per namespace.
 - **Bootstrap rule**: the first authenticated request to an unknown `ns`
   registers its secret hash — that caller becomes the space owner.
+  This first request MUST also carry a valid license (see §1.1).
 - TLS (HTTPS) is required in production; replay/body-tamper protection is
   delegated to TLS.
+
+### 1.1 License-gated registration
+
+All conforming servers — official hosted and self-hosted alike — gate
+space creation with a signed license key. The issuer's public key is a
+deployment constant (`LICENSE_PUBKEY` in the reference implementation);
+private sync is a licensed feature, so the check is identical everywhere.
+
+**License key format**:
+
+```text
+payload = binary{ version:u8, lid:8 bytes, feat:u16, issued_days:u32 }
+license_key = "OT-" + base32(payload) + "-" + base32(signature)
+signature = Ed25519(payload, issuer_private_key)
+```
+
+- `lid` is a unique random license id assigned at issue time.
+- `feat` is a feature bitmask reserved for product variants.
+- `issued_days` is the issue date in days since epoch.
+- The private key exists only at the issuer (payment fulfillment). The
+  server and clients carry the public key; a leaked server cannot forge
+  keys. The same key/signature also unlocks Pro in the app — one
+  credential serves both purposes.
+
+**Gate rule**: the first request that would register a secret hash for an
+unknown `ns` MUST additionally carry
+
+```text
+X-OT-License: <license_key>
+```
+
+The server verifies the signature with its configured public key and
+enforces **one space per license**: `lid` may be bound to at most one
+`ns`. The binding `(SHA256(lid) → ns)` is recorded once space creation
+succeeds. Repeating the request with the same `lid` and same `ns` is a
+no-op (idempotent retry). After registration the license is not needed —
+all subsequent requests authenticate with `sync_secret` alone.
+
+Errors:
+
+- `401 license_required` — no `X-OT-License` on a gated first write
+- `403 license_invalid` — malformed key or bad signature
+- `409 license_in_use` — `lid` already bound to a different `ns`
+
+The server stores only `SHA256(lid)` and the bound `ns` — no identity,
+no plaintext keys.
 
 ## 2. Endpoints
 
@@ -119,6 +167,10 @@ Secret rotation for member removal. Not implemented in v1.
 4. PUT manifest (X-OT-Expected = old)   → 409 → go to 1 (retry once)
 ```
 
+The very first write of a new space MUST carry `X-OT-License` (§1.1).
+Clients should send the header on step 3/4 of the first push and on
+`POST /v1/pair` until the space exists; servers ignore it afterwards.
+
 ### Pull
 
 ```text
@@ -160,3 +212,5 @@ See `docs/OTERM_SYNC_DESIGN.md` for the full client design.
 | Claim rate | 20 / IP / minute |
 | ns format | `^[0-9a-f]{32}$` |
 | Secret length | 16–128 chars |
+| Spaces per license | 1 (hosted deployments only) |
+| License key format | `OT-<base32(payload)>-<base32(ed25519 sig)>` |

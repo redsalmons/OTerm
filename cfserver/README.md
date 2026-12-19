@@ -13,6 +13,10 @@ npx wrangler login           # Cloudflare account (free tier is enough)
 npm run db:create            # prints database_id → paste into wrangler.toml
 npm run db:init              # create tables
 
+# Set LICENSE_PUBKEY in wrangler.toml to the issuer's Ed25519 public key
+# (hex). For a dev deployment: node tools/keygen.mjs genkey
+# Space creation requires a signed license — see SPEC.md §1.1.
+
 npm run deploy               # → https://oterm-sync.<account>.workers.dev
 ```
 

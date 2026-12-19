@@ -31,3 +31,11 @@ CREATE TABLE IF NOT EXISTS claim_attempts (
   window_start INTEGER NOT NULL,
   count        INTEGER NOT NULL DEFAULT 0
 );
+
+-- License binding: one signed license id owns at most one namespace.
+-- Only the lid hash is stored; the server never sees user identity.
+CREATE TABLE IF NOT EXISTS license_spaces (
+  lid_hash TEXT PRIMARY KEY,               -- sha256(license lid bytes)
+  ns       TEXT NOT NULL,
+  bound_at INTEGER NOT NULL
+);
