@@ -2,11 +2,44 @@
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
 #include <wx/textfile.h>
+#include <wx/uilocale.h>
 #include <fstream>
 #include <sstream>
 #include "SSHManager.h"
 
 std::map<wxString, wxString> TranslationHelper::s_translations;
+wxString TranslationHelper::s_currentLanguage = "en";
+
+const std::vector<TranslationHelper::Language>& TranslationHelper::Languages() {
+    static const std::vector<Language> languages = {
+        {"en", "English"}, {"zh_CN", "简体中文"}, {"zh_TW", "繁體中文"},
+        {"fr", "Français"}, {"de", "Deutsch"}, {"ru", "Русский"},
+        {"ja", "日本語"}, {"it", "Italiano"}, {"fi", "Suomi"}
+    };
+    return languages;
+}
+
+wxString TranslationHelper::ResolveLanguage(const wxString& language) {
+    wxString tag = language;
+    if (tag == "system") {
+        const auto preferred = wxUILocale::GetPreferredUILanguages();
+        tag = preferred.empty() ? wxUILocale::GetSystemLocaleId().GetTag() : preferred.front();
+    }
+    tag.Replace("_", "-");
+    const auto locale = wxLocaleIdent::FromTag(tag);
+    const wxString base = locale.GetLanguage().Lower();
+    if (base == "zh") {
+        const wxString script = locale.GetScript().Lower();
+        if (script == "hant") return "zh_TW";
+        if (script == "hans") return "zh_CN";
+        const wxString region = locale.GetRegion().Upper();
+        return region == "TW" || region == "HK" || region == "MO" ? "zh_TW" : "zh_CN";
+    }
+    for (const auto& supported : Languages()) {
+        if (base == supported.code) return base;
+    }
+    return "en";
+}
 
 void TranslationHelper::Load(const wxString& language) {
     s_translations.clear();
@@ -30,8 +63,12 @@ void TranslationHelper::Load(const wxString& language) {
     localesDir = fn.GetPath() + wxFileName::GetPathSeparator() + "locales";
 #endif
     
-    wxString poFile = localesDir + wxFileName::GetPathSeparator() + language + ".po";
-    LoadPOFile(poFile);
+    const wxString prefix = localesDir + wxFileName::GetPathSeparator();
+    // English provides the fallback for untranslated entries.
+    LoadPOFile(prefix + "en.po");
+    const wxString resolved = ResolveLanguage(language);
+    s_currentLanguage = resolved;
+    if (resolved != "en") LoadPOFile(prefix + resolved + ".po");
 }
 
 void TranslationHelper::LoadPOFile(const wxString& poFilePath) {

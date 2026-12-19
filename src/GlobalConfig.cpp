@@ -15,7 +15,7 @@ using json = nlohmann::json;
 
 std::string GlobalConfig::s_workspacePath;
 bool GlobalConfig::s_workspacePathSpecified = false;
-std::string GlobalConfig::s_language = "zh_CN";
+std::string GlobalConfig::s_language = "system";
 std::string GlobalConfig::s_fontName = "";
 int GlobalConfig::s_fontSize = 0;
 int GlobalConfig::s_zoomSteps = 0;
@@ -300,7 +300,7 @@ void GlobalConfig::LoadSettings() {
     
     if (!file.is_open()) {
         // File doesn't exist, use default values
-        s_language = "zh_CN";
+        s_language = "system";
         s_fontName = "";
         s_fontSize = 0;
         return;
@@ -313,7 +313,7 @@ void GlobalConfig::LoadSettings() {
         if (j.contains("language")) {
             s_language = j["language"].get<std::string>();
         } else {
-            s_language = "zh_CN"; // Default
+            s_language = "system"; // Follow the system UI language
         }
         
         if (j.contains("fontName")) {
@@ -345,7 +345,7 @@ void GlobalConfig::LoadSettings() {
         }
     } catch (const std::exception& e) {
         // Error parsing JSON, use default values
-        s_language = "zh_CN";
+        s_language = "system";
         s_fontName = "";
         s_fontSize = 0;
     }

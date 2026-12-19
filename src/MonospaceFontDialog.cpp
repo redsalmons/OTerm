@@ -1,5 +1,6 @@
 #include "MonospaceFontDialog.h"
 #include "SSHManager.h"
+#include "TranslationHelper.h"
 #include <wx/button.h>
 #include <wx/panel.h>
 
@@ -10,14 +11,14 @@ wxBEGIN_EVENT_TABLE(MonospaceFontDialog, wxDialog)
 wxEND_EVENT_TABLE()
 
 MonospaceFontDialog::MonospaceFontDialog(wxWindow* parent, const wxString& currentFont)
-    : wxDialog(parent, wxID_ANY, "Select Monospace Font", wxDefaultPosition, wxSize(500, 400)),
+    : wxDialog(parent, wxID_ANY, TranslationHelper::Tr("selectMonospaceFont"), wxDefaultPosition, wxSize(500, 400)),
       m_selectedFont(currentFont) {
 
     wxPanel* panel = new wxPanel(this);
     wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
 
     // Title
-    wxStaticText* titleText = new wxStaticText(panel, wxID_ANY, "Select a monospace font:");
+    wxStaticText* titleText = new wxStaticText(panel, wxID_ANY, TranslationHelper::Tr("selectMonospaceFont"));
     mainSizer->Add(titleText, 0, wxALL, 10);
 
     // Font list box
@@ -25,13 +26,12 @@ MonospaceFontDialog::MonospaceFontDialog(wxWindow* parent, const wxString& curre
     mainSizer->Add(m_fontListBox, 1, wxEXPAND | wxLEFT | wxRIGHT, 10);
 
     // Preview text
-    wxStaticText* previewLabel = new wxStaticText(panel, wxID_ANY, "Preview:");
+    wxStaticText* previewLabel = new wxStaticText(panel, wxID_ANY, TranslationHelper::Tr("preview"));
     mainSizer->Add(previewLabel, 0, wxALL, 10);
 
     m_previewText = new wxStaticText(panel, wxID_ANY,
-        "The quick brown fox 0123456789\n"
-        "中文混排测试:gypQW012 中文字体效果\n"
-        "-> => != === ... ~~ 中文标点，。！？");
+        TranslationHelper::Tr("welcomeSlogan") +
+        wxString::FromUTF8("\nABCabc gypQW 0123456789\n中文 日本語 Русский é ä ö\n-> => != === ... ~~"));
     mainSizer->Add(m_previewText, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
 
     // wxFontEnumerator doesn't work in this environment, use hardcoded list
@@ -107,8 +107,8 @@ MonospaceFontDialog::MonospaceFontDialog(wxWindow* parent, const wxString& curre
 
     // Buttons
     wxStdDialogButtonSizer* buttonSizer = new wxStdDialogButtonSizer();
-    buttonSizer->AddButton(new wxButton(panel, wxID_OK, "OK"));
-    buttonSizer->AddButton(new wxButton(panel, wxID_CANCEL, "Cancel"));
+    buttonSizer->AddButton(new wxButton(panel, wxID_OK, TranslationHelper::Tr("ok")));
+    buttonSizer->AddButton(new wxButton(panel, wxID_CANCEL, TranslationHelper::Tr("cancel")));
     buttonSizer->Realize();
     mainSizer->Add(buttonSizer, 0, wxEXPAND | wxALL, 10);
 

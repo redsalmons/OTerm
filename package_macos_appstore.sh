@@ -1,0 +1,90 @@
+#!/bin/zsh
+# Local sandbox validation by default. "store" builds a signed submission PKG;
+# neither mode uploads to App Store Connect.
+set -euo pipefail
+cd "${0:A:h}"
+
+MODE="${1:-sandbox}"
+case "$MODE" in
+    sandbox)
+        OUTPUT="build_sandbox"
+        BUNDLE_ID="com.oceanterm.app.sandbox-test"
+        SIGN_ID="${OTERM_SANDBOX_SIGN_IDENTITY:-Developer ID Application: bo yang (327627V6NR)}"
+        ;;
+    store)
+        OUTPUT="build_appstore"
+        BUNDLE_ID="com.oceanterm.app"
+        : "${OTERM_STORE_SIGN_IDENTITY:?Set the App Store application signing identity}"
+        : "${OTERM_STORE_INSTALLER_IDENTITY:?Set the Mac Installer Distribution identity}"
+        : "${OTERM_STORE_PROFILE:?Set the path to the Mac App Store provisioning profile}"
+        : "${OTERM_STORE_BUILD_NUMBER:?Set a new CFBundleVersion for this upload}"
+        SIGN_ID="$OTERM_STORE_SIGN_IDENTITY"
+        ;;
+    *)
+        echo "Usage: $0 [sandbox|store]" >&2
+        exit 1
+        ;;
+esac
+
+mkdir -p "$OUTPUT"
+ENTITLEMENTS="$OUTPUT/OceanTerm.entitlements"
+if [ "$MODE" = store ]; then
+    python3 cmake/PrepareAppStoreProfile.py "$OTERM_STORE_PROFILE" "$SIGN_ID" \
+        "$BUNDLE_ID" cmake/OceanTerm.entitlements "$ENTITLEMENTS"
+else
+    cp cmake/OceanTerm.entitlements "$ENTITLEMENTS"
+fi
+
+# The same sources and architecture-specific dependencies are used in both
+# channels; sandbox enforcement comes from the final code signature.
+cmake -S . -B build_mac -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+cmake -S . -B build_x86 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+cmake --build build_mac -j4
+cmake --build build_x86 -j4
+OTERM_BUNDLE_ONLY=1 OTERM_BUNDLE_DIR="$OUTPUT" ./package_macos_universal.sh
+
+APP="$OUTPUT/OceanTerm.app"
+PLIST="$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms array" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms:0 string MacOSX" "$PLIST"
+if [ "$MODE" = sandbox ]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName OceanTerm Sandbox" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string OceanTerm Sandbox" "$PLIST"
+else
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $OTERM_STORE_BUILD_NUMBER" "$PLIST"
+    cp "$OTERM_STORE_PROFILE" "$APP/Contents/embedded.provisionprofile"
+fi
+
+# App Store bundles keep executable dependencies in the standard code directory.
+mkdir -p "$APP/Contents/Frameworks"
+mv "$APP"/Contents/Resources/*.dylib "$APP/Contents/Frameworks/"
+install_name_tool -rpath "@executable_path/../Resources" \
+    "@executable_path/../Frameworks" "$APP/Contents/MacOS/OceanTerm"
+
+# Downloaded files (e.g. the provisioning profile) carry com.apple.quarantine,
+# which App Store validation rejects. Strip xattrs from everything in the bundle.
+xattr -rc "$APP"
+
+# Sign nested code first. Dylibs have no independent sandbox entitlements.
+for library in "$APP"/Contents/Frameworks/*.dylib; do
+    codesign --force --sign "$SIGN_ID" --options runtime --timestamp "$library"
+done
+codesign --force --sign "$SIGN_ID" --identifier "$BUNDLE_ID" --options runtime \
+    --timestamp --entitlements "$ENTITLEMENTS" "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
+codesign --display --entitlements - "$APP"
+
+if [ "$MODE" = store ]; then
+    VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+    PKG="$OUTPUT/OceanTerm-${VERSION}-${OTERM_STORE_BUILD_NUMBER}.pkg"
+    productbuild --component "$APP" /Applications \
+        --sign "$OTERM_STORE_INSTALLER_IDENTITY" "$PKG"
+    pkgutil --check-signature "$PKG"
+    echo "Submission candidate: $PKG (not uploaded; see APP_STORE.md for remaining validation)"
+else
+    echo "Local sandbox test app: $APP"
+    echo "This is not an App Store distribution build."
+fi

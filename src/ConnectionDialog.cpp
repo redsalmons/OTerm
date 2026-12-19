@@ -113,6 +113,7 @@ ConnectionDialog::ConnectionDialog(wxWindow* parent, const wxString& title, bool
     mainSizer->Add(formPanel, 1, wxEXPAND | wxALL, 12);
 
     SetSizer(mainSizer);
+    mainSizer->SetSizeHints(this);
     Centre();
 
     LoadConfig();
@@ -425,7 +426,8 @@ void ConnectionDialog::OnDelete(wxCommandEvent& event) {
     size_t index = itemData->GetIndex();
     if (index >= m_devices.size()) return;
 
-    wxString msg = TranslationHelper::Tr("delete") + " '" + m_devices[index].name + "'?";
+    wxString msg = wxString::Format(TranslationHelper::Tr("confirmDeleteDevice"),
+                                  wxString::FromUTF8(m_devices[index].name.c_str()));
     if (wxMessageBox(msg, TranslationHelper::Tr("delete"), wxYES_NO | wxICON_QUESTION, this) == wxYES) {
         DeviceConfig::DeleteCredential(m_devices[index].id);
         m_devices.erase(m_devices.begin() + index);
@@ -509,4 +511,3 @@ void ConnectionDialog::OnSize(wxSizeEvent& event) {
     }
     Layout();
 }
-

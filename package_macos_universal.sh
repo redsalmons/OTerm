@@ -7,7 +7,7 @@ VERSION="1.0.8"
 
 ARM64_BIN="build_mac/bin/OceanTerm"
 X86_BIN="build_x86/bin/OceanTerm"
-BUNDLE_DIR="build_universal"
+BUNDLE_DIR="${OTERM_BUNDLE_DIR:-build_universal}"
 APP_BUNDLE="$BUNDLE_DIR/${APP_NAME}.app"
 DMG_NAME="${APP_NAME}-macos-universal-${VERSION}.dmg"
 
@@ -25,6 +25,13 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundleExecutable</key><string>${APP_NAME}</string>
     <key>CFBundleIdentifier</key><string>com.oceanterm.app</string>
     <key>CFBundleName</key><string>${APP_DISPLAY_NAME}</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string><string>zh-Hans</string><string>zh-Hant</string>
+        <string>fr</string><string>de</string><string>ru</string>
+        <string>ja</string><string>it</string><string>fi</string>
+    </array>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>CFBundleVersion</key><string>${VERSION}</string>
@@ -163,7 +170,17 @@ otool -l "$BIN" | grep -A3 LC_RPATH | grep '@executable_path/../Resources' >/dev
 
 # ---------- extras ----------
 if [ -d "locales" ]; then cp -R locales "$APP_BUNDLE/Contents/Resources/" 2>/dev/null || true; fi
+if [ -d "docs/manual" ]; then
+    mkdir -p "$APP_BUNDLE/Contents/Resources/manual"
+    cp -R docs/manual/ "$APP_BUNDLE/Contents/Resources/manual/"
+fi
 if [ -f "OceanTerm.icns" ]; then cp OceanTerm.icns "$APP_BUNDLE/Contents/Resources/"; fi
+
+# Reuse bundle assembly for the separately signed App Store/sandbox builds.
+if [ "${OTERM_BUNDLE_ONLY:-0}" = "1" ]; then
+    echo "Bundle assembled for caller signing: $APP_BUNDLE"
+    exit 0
+fi
 
 # ---------- sign ----------
 # lipo/install_name_tool leave each bundled dylib with an invalid signature,

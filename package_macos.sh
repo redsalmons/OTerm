@@ -55,6 +55,9 @@ fi
 if [ -d "${BUILD_DIR}/bin/locales" ]; then
     cp -r "${BUILD_DIR}/bin/locales" "${RESOURCES_DIR}/"
 fi
+if [ -d "${BUILD_DIR}/bin/manual" ]; then
+    cp -r "${BUILD_DIR}/bin/manual" "${RESOURCES_DIR}/"
+fi
 if [ -d "${BUILD_DIR}/bin/logs" ]; then
     mkdir -p "${RESOURCES_DIR}/logs"
 fi
@@ -74,6 +77,14 @@ cat > "${CONTENTS_DIR}/Info.plist" << EOF
     <string>OceanTerm</string>
     <key>CFBundleDisplayName</key>
     <string>OceanTerm</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string><string>zh-Hans</string><string>zh-Hant</string>
+        <string>fr</string><string>de</string><string>ru</string>
+        <string>ja</string><string>it</string><string>fi</string>
+    </array>
     <key>CFBundleVersion</key>
     <string>${APP_VERSION}</string>
     <key>CFBundleShortVersionString</key>

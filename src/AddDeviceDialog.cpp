@@ -127,6 +127,7 @@ AddDeviceDialog::AddDeviceDialog(wxWindow* parent)
     m_keyBrowseButton->Bind(wxEVT_BUTTON, &AddDeviceDialog::OnKeyBrowse, this);
 
     UpdatePasswordFieldVisibility();
+    mainSizer->SetSizeHints(this);
 
     // Re-theme when the OS appearance flips (event delivery is unreliable on
     // Windows, so poll — same pattern as ConnectionDialog).

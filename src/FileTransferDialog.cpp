@@ -6,6 +6,10 @@
 #include "TranslationHelper.h"
 #include "UiColors.h"
 #include <wx/dir.h>
+#include <wx/dirdlg.h>
+#ifdef __APPLE__
+#include "MacFolderAccess.h"
+#endif
 #include <wx/bmpbuttn.h>
 #include <wx/imaglist.h>
 #include <wx/filename.h>
@@ -135,6 +139,10 @@ FileTransferDialog::FileTransferDialog(wxWindow* parent, const wxString& title, 
     LayoutControls();
     
     // Populate local list
+#ifdef __APPLE__
+    const std::string lastFolder = MacFolderAccess::LastFolder();
+    if (!lastFolder.empty()) m_localCurrentPath = wxString::FromUTF8(lastFolder.c_str());
+#endif
     PopulateLocalList(m_localCurrentPath);
     
     // Get the full path of ~ by executing pwd, then request directory listing
@@ -299,10 +307,9 @@ void FileTransferDialog::PopulateLocalList(const wxString& path) {
         return;
     }
     
-    m_localList->DeleteAllItems();
-
 #ifdef _WIN32
     if (path.IsEmpty()) {
+        m_localList->DeleteAllItems();
         // Show all drives
         DWORD drives = GetLogicalDrives();
         int itemIndex = 0;
@@ -318,13 +325,24 @@ void FileTransferDialog::PopulateLocalList(const wxString& path) {
         return;
     }
 #endif
-    
+
+    wxDir dir(path);
+    if (!dir.IsOpened()) {
+        wxMessageBox(TranslationHelper::Tr("folderOpenFailed"), TranslationHelper::Tr("error"),
+                     wxOK | wxICON_WARNING, this);
+        return;
+    }
+    m_localList->DeleteAllItems();
+
     // Add parent directory entry
     bool showParent = false;
     wxFileName fn(path);
     if (fn.GetDirCount() > 0) {
         showParent = true;
     }
+#ifdef __APPLE__
+    if (MacFolderAccess::IsAccessRoot(path.ToStdString(wxConvUTF8))) showParent = false;
+#endif
 #ifdef _WIN32
     // On Windows, show ".." for drive roots to go back to drive list
     if (!path.IsEmpty() && path.Length() >= 2 && path[1] == ':') {
@@ -333,11 +351,6 @@ void FileTransferDialog::PopulateLocalList(const wxString& path) {
 #endif
     if (showParent) {
         AppendFileRow(m_localList, "..", m_folderIcon, "", "");
-    }
-    
-    wxDir dir(path);
-    if (!dir.IsOpened()) {
-        return;
     }
     
     wxString filename;
@@ -370,6 +383,7 @@ void FileTransferDialog::PopulateLocalList(const wxString& path) {
     
     // Update path label
     m_localPathLabel->SetLabel(path);
+    m_localPathLabel->SetToolTip(path);
     m_localCurrentPath = path;
     
 }
@@ -418,6 +432,8 @@ void FileTransferDialog::CreateControls() {
                                    std::function<void()> onRefresh) -> wxSizer* {
         label = new wxStaticText(mainPanel, wxID_ANY, path, wxDefaultPosition,
                                  wxDefaultSize, wxST_ELLIPSIZE_MIDDLE);
+        label->SetMinSize(wxSize(mainPanel->FromDIP(80), -1));
+        label->SetToolTip(path);
         label->SetFont(label->GetFont().Bold());
         label->SetForegroundColour(CurrentUiPalette().textPrimary);
 
@@ -438,6 +454,27 @@ void FileTransferDialog::CreateControls() {
     // Create local section
     wxSizer* localPathRow = makePathRow(m_localPathLabel, m_localCurrentPath,
                                         [this]() { PopulateLocalList(m_localCurrentPath); });
+    wxButton* chooseFolder = new wxButton(mainPanel, wxID_ANY, TranslationHelper::Tr("chooseLocalFolder"));
+    localPathRow->Add(chooseFolder, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
+    chooseFolder->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+#ifdef __APPLE__
+        std::string selected, error;
+        const auto result = MacFolderAccess::Choose(
+            TranslationHelper::Tr("chooseLocalFolder").ToStdString(wxConvUTF8),
+            m_localCurrentPath.ToStdString(wxConvUTF8), selected, error);
+        if (result == MacFolderAccess::Selection::Failed) {
+            wxMessageBox(TranslationHelper::Tr("folderAccessFailed") + "\n" +
+                         wxString::FromUTF8(error.c_str()), TranslationHelper::Tr("error"),
+                         wxOK | wxICON_ERROR, this);
+        } else if (result == MacFolderAccess::Selection::Selected) {
+            PopulateLocalList(wxString::FromUTF8(selected.c_str()));
+        }
+#else
+        wxDirDialog dialog(this, TranslationHelper::Tr("chooseLocalFolder"), m_localCurrentPath,
+                           wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
+        if (dialog.ShowModal() == wxID_OK) PopulateLocalList(dialog.GetPath());
+#endif
+    });
 
     m_localList = new wxDataViewListCtrl(mainPanel, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                                          wxDV_ROW_LINES | wxDV_SINGLE | wxDV_NO_HEADER);
@@ -610,10 +647,7 @@ void FileTransferDialog::CreateControls() {
             }
             
             if (newPath != m_localCurrentPath) {
-                m_localCurrentPath = newPath;
-                wxString labelPath = m_localCurrentPath.IsEmpty() ? wxString("Computer") : m_localCurrentPath;
-                m_localPathLabel->SetLabel(labelPath);
-                PopulateLocalList(m_localCurrentPath);
+                PopulateLocalList(newPath);
             }
         }
     });

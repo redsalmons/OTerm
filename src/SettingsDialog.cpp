@@ -31,19 +31,25 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
     wxBoxSizer* languageSizer = new wxBoxSizer(wxHORIZONTAL);
     languageSizer->Add(new wxStaticText(basicPanel, wxID_ANY, TranslationHelper::Tr("language")), 0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
 
-    wxString languageChoices[] = { TranslationHelper::Tr("chinese"), TranslationHelper::Tr("english") };
-    m_languageChoice = new wxChoice(basicPanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, 2, languageChoices);
+    wxArrayString languageChoices;
+    languageChoices.Add(TranslationHelper::Tr("followSystem"));
+    const auto& languages = TranslationHelper::Languages();
+    for (const auto& language : languages) {
+        languageChoices.Add(wxString::FromUTF8(language.nativeName));
+    }
+    m_languageChoice = new wxChoice(basicPanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, languageChoices);
 
     // Set current language
     std::string currentLang = GlobalConfig::GetLanguage();
-    if (currentLang == "zh_CN") {
-        m_languageChoice->SetSelection(0);
-    } else {
-        m_languageChoice->SetSelection(1);
+    m_languageChoice->SetSelection(0);
+    for (size_t i = 0; i < languages.size(); ++i) {
+        if (currentLang == languages[i].code) m_languageChoice->SetSelection(static_cast<int>(i) + 1);
     }
 
     languageSizer->Add(m_languageChoice, 1, wxEXPAND | wxALL, 5);
     basicSizer->Add(languageSizer, 0, wxEXPAND | wxALL, 10);
+    basicSizer->Add(new wxStaticText(basicPanel, wxID_ANY, TranslationHelper::Tr("languageRestartHint")),
+                   0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 15);
 
     // Font selection
     wxBoxSizer* fontSizer = new wxBoxSizer(wxHORIZONTAL);
@@ -52,7 +58,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
     std::string currentFontName = GlobalConfig::GetFontName();
     int currentFontSize = GlobalConfig::GetFontSize();
 
-    m_fontButton = new wxButton(basicPanel, wxID_ANY, "Select Font");
+    m_fontButton = new wxButton(basicPanel, wxID_ANY, TranslationHelper::Tr("selectFont"));
     fontSizer->Add(m_fontButton, 0, wxALL, 5);
 
     m_fontDisplayText = new wxStaticText(basicPanel, wxID_ANY, wxString::FromUTF8(currentFontName.c_str()));
@@ -123,7 +129,7 @@ SettingsDialog::~SettingsDialog() {
 
 void SettingsDialog::OnOK(wxCommandEvent& event) {
     int selection = m_languageChoice->GetSelection();
-    std::string newLang = (selection == 0) ? "zh_CN" : "en";
+    std::string newLang = selection == 0 ? "system" : TranslationHelper::Languages()[selection - 1].code;
 
     // Save language to config
     GlobalConfig::SetLanguage(newLang);

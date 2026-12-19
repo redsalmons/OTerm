@@ -5,6 +5,10 @@
 #include <openssl/rand.h>
 #include <wx/simplebook.h>
 #include "ConnectionDialog.h"
+#include "AsynchronousSFTPTask.h"
+#ifdef __APPLE__
+#include "MacFolderAccess.h"
+#endif
 #include "DeviceConfig.h"
 #include "TermGLCanvas.h"
 #include "DeviceListPanel.h"
@@ -109,6 +113,7 @@ class MyApp : public wxApp {
 public:
     virtual bool OnInit() override;
     virtual int OnRun() override;
+    virtual int OnExit() override;
     virtual void OnAssertFailure(const wxChar* file, int line, const wxChar* func,
                                  const wxChar* cond, const wxChar* msg) override;
 };
@@ -192,15 +197,15 @@ bool MyApp::OnInit() {
         // Initialize global config from command line arguments
         GlobalConfig::InitializeFromCommandLine(argc, argv);
 
-        // Load translations based on system language
-        wxLocale locale;
-        locale.Init();
-        wxString sysLang = locale.GetCanonicalName();
-        if (sysLang.StartsWith("zh")) {
-            TranslationHelper::Load("zh_CN");
-        } else {
-            TranslationHelper::Load("en");
+        TranslationHelper::Load(wxString::FromUTF8(GlobalConfig::GetLanguage().c_str()));
+#ifdef __APPLE__
+        const std::string folderErrors = MacFolderAccess::Restore(GlobalConfig::GetConfigPath());
+        if (!folderErrors.empty()) {
+            wxMessageBox(TranslationHelper::Tr("folderRestoreFailed") + "\n" +
+                         wxString::FromUTF8(folderErrors.c_str()),
+                         TranslationHelper::Tr("error"), wxOK | wxICON_WARNING);
         }
+#endif
 
 
 
@@ -235,15 +240,6 @@ bool MyApp::OnInit() {
         } else if (!GlobalConfig::HasMasterPassword()) {
             // First run: record the key hash and system defaults
             GlobalConfig::SetMasterPassword(masterPassword);
-
-            wxLocale locale;
-            locale.Init();
-            wxString sysLang = locale.GetCanonicalName();
-            if (sysLang.StartsWith("zh")) {
-                GlobalConfig::SetLanguage("zh_CN");
-            } else {
-                GlobalConfig::SetLanguage("en");
-            }
 
             GlobalConfig::SetFontName("");
             GlobalConfig::SetFontSize(0);
@@ -317,6 +313,14 @@ int MyApp::OnRun() {
     int result = wxApp::OnRun();
     SSH_LOG("MyApp::OnRun exited with result: " << result);
     return result;
+}
+
+int MyApp::OnExit() {
+#ifdef __APPLE__
+    AsynchronousSFTPTask::CleanAllActiveTasks();
+    MacFolderAccess::Shutdown();
+#endif
+    return wxApp::OnExit();
 }
 
 
