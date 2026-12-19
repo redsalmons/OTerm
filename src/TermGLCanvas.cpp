@@ -1426,7 +1426,17 @@ void TermGLCanvas::OnKeyDown(wxKeyEvent& event) {
 
     if (event.GetKeyCode() == WXK_CONTROL_C || ((event.ControlDown() || event.CmdDown()) && event.GetKeyCode() == 'C')) {
 
-        if (m_selection_start_row != m_selection_end_row || m_selection_start_col != m_selection_end_col) {
+        const bool hasSelection =
+            (m_selection_start_row != m_selection_end_row || m_selection_start_col != m_selection_end_col);
+
+#ifdef __APPLE__
+        // macOS: only Cmd+C copies; Ctrl+C must always reach the terminal as \x03
+        const bool isCopyShortcut = event.CmdDown() && event.GetKeyCode() == 'C';
+#else
+        const bool isCopyShortcut = true;
+#endif
+
+        if (hasSelection && isCopyShortcut) {
 
             CopySelectionToClipboard();
 
@@ -1434,7 +1444,7 @@ void TermGLCanvas::OnKeyDown(wxKeyEvent& event) {
 
         }
 
-        // If no selection, clear SSH/local input buffer and let it fall through to send Ctrl+C to terminal
+        // If no selection (or Ctrl+C on macOS), clear SSH/local input buffer and let it fall through to send Ctrl+C to terminal
         TerminalPanel* panel = wxDynamicCast(GetParent(), TerminalPanel);
         if (panel) {
             if (panel->IsLocalTerminal()) {
