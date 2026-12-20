@@ -8,7 +8,9 @@ MODE="${1:-sandbox}"
 case "$MODE" in
     sandbox)
         OUTPUT="build_sandbox"
-        BUNDLE_ID="com.oceanterm.app.sandbox-test"
+        # Use the real bundle ID when sandbox-testing IAP: StoreKit only
+        # returns products attached to the com.oceanterm.app record.
+        BUNDLE_ID="${OTERM_SANDBOX_BUNDLE_ID:-com.oceanterm.app.sandbox-test}"
         SIGN_ID="${OTERM_SANDBOX_SIGN_IDENTITY:-Developer ID Application: bo yang (327627V6NR)}"
         ;;
     store)
@@ -37,12 +39,20 @@ fi
 
 # The same sources and architecture-specific dependencies are used in both
 # channels; sandbox enforcement comes from the final code signature.
-cmake -S . -B build_mac -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-cmake -S . -B build_x86 -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-cmake --build build_mac -j4
-cmake --build build_x86 -j4
+# Skip the build when the caller supplies prebuilt binaries (e.g. the Ninja
+# dirs, which compile the StoreKit IAP code the Makefile builds omit).
+if [ -n "${OTERM_BIN_ARM64:-}" ] && [ -n "${OTERM_BIN_X86:-}" ]; then
+    for f in "$OTERM_BIN_ARM64" "$OTERM_BIN_X86"; do
+        [ -f "$f" ] || { echo "ERROR: binary not found: $f" >&2; exit 1; }
+    done
+else
+    cmake -S . -B build_mac -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+    cmake -S . -B build_x86 -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+    cmake --build build_mac -j4
+    cmake --build build_x86 -j4
+fi
 OTERM_BUNDLE_ONLY=1 OTERM_BUNDLE_DIR="$OUTPUT" ./package_macos_universal.sh
 
 APP="$OUTPUT/OceanTerm.app"
