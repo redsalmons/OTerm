@@ -248,25 +248,25 @@ class AccountPanel final : public wxPanel {
 public:
     explicit AccountPanel(wxWindow* parent) : wxPanel(parent) {
         auto layout = new wxBoxSizer(wxVERTICAL);
+        // One label per line keeps each msgid a single line of text.
+        auto line = [this, layout](const char* text, int top = 0) {
+            auto t = new wxStaticText(this, wxID_ANY, tr(text),
+                                      wxDefaultPosition, wxSize(380, -1));
+            t->Wrap(380);
+            layout->Add(t, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, top);
+        };
         auto title = new wxStaticText(this, wxID_ANY,
             tr("OTerm Pro · one-time purchase · bound to your account"),
             wxDefaultPosition, wxSize(380, -1), wxALIGN_CENTER_HORIZONTAL);
         title->SetFont(title->GetFont().Scaled(1.1).Bold());
         title->Wrap(380);
         layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
-        auto pitch = new wxStaticText(this, wxID_ANY,
-            tr("• End-to-end encrypted cloud sync — connections and settings\n"
-               "• Works on every device you sign in: macOS, Windows, Linux"),
-            wxDefaultPosition, wxSize(380, -1));
-        pitch->Wrap(380);
-        layout->Add(pitch, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 4);
-        auto notice = new wxStaticText(this, wxID_ANY,
-            tr("Sign in with GitHub or Apple — OTerm never sees your password.\n"
-               "Do not share your account — data syncs across all devices on it.\n"
-               "The license follows your account; refunds revoke it."),
-            wxDefaultPosition, wxSize(380, -1));
-        notice->Wrap(380);
-        layout->Add(notice, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxALIGN_CENTER, 10);
+        line("• Everything in Free, plus:", 6);
+        line("• End-to-end encrypted cloud sync — connections and settings");
+        line("• Works on every device you sign in: macOS, Windows, Linux");
+        line("Sign in with GitHub or Apple — OTerm never sees your password.", 10);
+        line("Do not share your account — data syncs across all devices on it.");
+        line("The license follows your account; refunds revoke it.", 0);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(380, 54));
         layout->Add(status, 0, wxALL | wxALIGN_CENTER, 12);
         auto button = [&](const char* label, auto action) {
