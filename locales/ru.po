@@ -397,6 +397,9 @@ msgstr "Sync now"
 msgid "syncProRequired"
 msgstr "Облачная синхронизация — функция Pro. Обновите на вкладке «Аккаунт»."
 
+msgid "upgradeToPro"
+msgstr "Перейти на Pro"
+
 msgid "syncLeave"
 msgstr "Leave space"
 

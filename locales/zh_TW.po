@@ -397,6 +397,9 @@ msgstr "立即同步"
 msgid "syncProRequired"
 msgstr "雲端同步是 Pro 功能，請在「帳戶」頁升級解鎖。"
 
+msgid "upgradeToPro"
+msgstr "升級到 Pro"
+
 msgid "syncLeave"
 msgstr "退出空間"
 

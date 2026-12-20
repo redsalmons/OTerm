@@ -397,6 +397,9 @@ msgstr "Sync now"
 msgid "syncProRequired"
 msgstr "La synchronisation cloud est une fonctionnalité Pro. Mettez à niveau dans l'onglet Compte."
 
+msgid "upgradeToPro"
+msgstr "Passer à Pro"
+
 msgid "syncLeave"
 msgstr "Leave space"
 

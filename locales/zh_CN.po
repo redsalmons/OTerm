@@ -416,6 +416,9 @@ msgstr "立即同步"
 msgid "syncProRequired"
 msgstr "云同步是 Pro 功能，请在“账户”页升级解锁。"
 
+msgid "upgradeToPro"
+msgstr "升级到 Pro"
+
 msgid "syncLeave"
 msgstr "退出空间"
 

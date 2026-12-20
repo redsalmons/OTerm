@@ -8,6 +8,8 @@
 #include "DeviceListPanel.h"
 #include "UserManualDialog.h"
 #include "UiColors.h"
+#include "AccountPanel.h"
+#include "License.h"
 #ifdef __WXMAC__
 #include "MacTitleBar.h"
 #endif
@@ -495,6 +497,9 @@ void CustomTitleBar::OnDrawerClicked(wxCommandEvent& event) {
     wxMenu menu;
     menu.Append(ID_SETTINGS, TranslationHelper::Tr("settings"));
     menu.Append(ID_NEW_TERMINAL, TranslationHelper::Tr("deviceList"));
+    menu.Append(ID_UPGRADE, License::Instance().Pro()
+                ? wxString("OTerm Pro")
+                : TranslationHelper::Tr("upgradeToPro"));
     menu.Append(ID_HELP, TranslationHelper::Tr("help"));
 
     // Hidden (overflow) tabs as flat entries — no submenu
@@ -512,12 +517,14 @@ void CustomTitleBar::OnDrawerClicked(wxCommandEvent& event) {
 
     Bind(wxEVT_MENU, &CustomTitleBar::OnSettings, this, ID_SETTINGS);
     Bind(wxEVT_MENU, &CustomTitleBar::OnNewTerminal, this, ID_NEW_TERMINAL);
+    Bind(wxEVT_MENU, &CustomTitleBar::OnUpgrade, this, ID_UPGRADE);
     Bind(wxEVT_MENU, &CustomTitleBar::OnHelp, this, ID_HELP);
 
     PopupMenu(&menu);
 
     Unbind(wxEVT_MENU, &CustomTitleBar::OnSettings, this, ID_SETTINGS);
     Unbind(wxEVT_MENU, &CustomTitleBar::OnNewTerminal, this, ID_NEW_TERMINAL);
+    Unbind(wxEVT_MENU, &CustomTitleBar::OnUpgrade, this, ID_UPGRADE);
     Unbind(wxEVT_MENU, &CustomTitleBar::OnHelp, this, ID_HELP);
     for (size_t i = 0; i < m_overflowIndices.size(); ++i) {
         int menuId = ID_OVERFLOW_TAB_BASE + m_overflowIndices[i];
@@ -605,6 +612,20 @@ void CustomTitleBar::OnNewTerminal(wxCommandEvent& event) {
     // Open the device list dialog directly
     wxCommandEvent newTabEvent(wxEVT_MENU, wxID_NEW);
     wxPostEvent(GetParent(), newTabEvent);
+}
+
+void CustomTitleBar::OnUpgrade(wxCommandEvent& event) {
+    // The account panel covers all three states: sign-in prompt,
+    // "Upgrade to Pro" (IAP on MAS builds, Creem checkout elsewhere),
+    // or the activated Pro status once purchased.
+    wxDialog dialog(this, wxID_ANY, TranslationHelper::Tr("upgradeToPro"),
+                    wxDefaultPosition, wxDefaultSize,
+                    wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+    auto* sizer = new wxBoxSizer(wxVERTICAL);
+    sizer->Add(CreateAccountPanel(&dialog), 1, wxEXPAND | wxALL, 8);
+    dialog.SetSizerAndFit(sizer);
+    dialog.CentreOnParent();
+    dialog.ShowModal();
 }
 
 void CustomTitleBar::OnHelp(wxCommandEvent& event) {

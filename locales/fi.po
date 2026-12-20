@@ -397,6 +397,9 @@ msgstr "Sync now"
 msgid "syncProRequired"
 msgstr "Pilvisynkronointi on Pro-ominaisuus. Päivitä Tili-välilehdellä."
 
+msgid "upgradeToPro"
+msgstr "Päivitä Pro-versioon"
+
 msgid "syncLeave"
 msgstr "Leave space"
 

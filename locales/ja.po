@@ -397,6 +397,9 @@ msgstr "Sync now"
 msgid "syncProRequired"
 msgstr "クラウド同期は Pro 機能です。「アカウント」タブでアップグレードしてください。"
 
+msgid "upgradeToPro"
+msgstr "Pro にアップグレード"
+
 msgid "syncLeave"
 msgstr "Leave space"
 
