@@ -208,8 +208,19 @@ is reinstalled).
   self-service device management (no cap; same license shares one sync
   space anyway — sharing an account means sharing its synced config).
 - `POST /api/v1/activate {key, device_id}` and `POST /api/v1/status` live on
-  **cfserver** now — the app never talks to licserver. Same semantics
-  (verify key, record hashed binding in D1 `activations`).
+  **cfserver** now — the app never talks to licserver. Both verify the
+  key (see SPEC.md §1.1 for the two-mode bound/unbound signature) and,
+  for `/activate`, record the hashed binding in D1 `activations`.
+  Verification order:
+  1. unbound verify — ok ⇒ legacy/gift key;
+  2. else resolve `licenses.account_id` by `lid_hash` and verify
+     `payload ‖ account_id` — ok ⇒ account-bound key;
+  3. both fail ⇒ `403 license_invalid`.
+  When the request also carries a session (`Authorization: Bearer`):
+  an owned key activated under a *different* account gets
+  `409 wrong_account`; an unbound key with no recorded owner gets
+  **claimed** (`licenses.account_id` + `users.key_lid_hash` set) —
+  gift/Console-minted keys become bound this way.
 
 ### Sync space creation (unchanged semantics)
 

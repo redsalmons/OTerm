@@ -52,7 +52,8 @@ License::License() {
     Load();
 }
 
-bool License::Parse(const std::string& key, Info& infoOut) {
+bool License::Parse(const std::string& key, const std::string& account,
+                    Info& infoOut) {
     if (key.rfind("OT-", 0) != 0) return false;
     const auto dash = key.find('-', 3);
     if (dash == std::string::npos || key.find('-', dash + 1) != std::string::npos)
@@ -62,9 +63,20 @@ bool License::Parse(const std::string& key, Info& infoOut) {
     if (payload.size() != 15 || payload[0] != 1 || sig.size() != 64)
         return false;
     const std::string pub = Unhex(kLicenseIssuerPubKeyHex);
-    if (!CryptoUtils::Ed25519Verify(pub, payload, sig)) return false;
+    // Two-mode verify (cfserver/SPEC.md §1.1): unbound keys sign the
+    // payload; bound keys sign payload‖account_id. Deterministic Ed25519
+    // means at most one mode verifies.
+    bool bound = false;
+    if (!CryptoUtils::Ed25519Verify(pub, payload, sig)) {
+        if (account.empty() ||
+            !CryptoUtils::Ed25519Verify(pub, payload + account, sig))
+            return false;
+        bound = true;
+    }
 
     infoOut.valid = true;
+    infoOut.bound = bound;
+    infoOut.account = bound ? account : "";
     static const char* kHex = "0123456789abcdef";
     for (int i = 1; i < 9; i++) {
         const unsigned char b = (unsigned char)payload[i];
@@ -89,19 +101,22 @@ std::string License::DeviceIdPath() const {
 void License::Load() {
     std::ifstream f(LicensePath());
     if (!f.is_open()) return;
-    std::string key((std::istreambuf_iterator<char>(f)),
-                    std::istreambuf_iterator<char>());
+    std::string key, account;
+    std::getline(f, key);
+    std::getline(f, account);   // bound keys persist "provider:subject"
     while (!key.empty() && isspace((unsigned char)key.back())) key.pop_back();
+    while (!account.empty() && isspace((unsigned char)account.back())) account.pop_back();
     Info info;
-    if (!Parse(key, info)) return;
+    if (!Parse(key, account, info)) return;
     std::lock_guard<std::mutex> lk(m_mtx);
     m_key = key;
+    m_account = account;
     m_info = info;
 }
 
 bool License::Persist() const {
     std::string path = LicensePath();
-    if (!GlobalConfig::WriteFileAtomic(path, m_key)) return false;
+    if (!GlobalConfig::WriteFileAtomic(path, m_key + "\n" + m_account)) return false;
 #ifndef _WIN32
     chmod(path.c_str(), 0600);
 #endif
@@ -158,18 +173,21 @@ std::string License::DeviceId() {
     return m_deviceId;
 }
 
-bool License::Set(const std::string& key, std::string& errOut) {
+bool License::Set(const std::string& key, const std::string& account,
+                  const std::string& token, std::string& errOut) {
     std::string trimmed = key;
     while (!trimmed.empty() && isspace((unsigned char)trimmed.back()))
         trimmed.pop_back();
     Info info;
-    if (!Parse(trimmed, info)) {
+    if (!Parse(trimmed, account, info)) {
         errOut = "invalid license key";
         return false;
     }
     {
         std::lock_guard<std::mutex> lk(m_mtx);
         m_key = trimmed;
+        m_account = info.bound ? account : "";
+        m_token = token;
         m_info = info;
         m_activated = false;
         m_lastError.clear();
@@ -186,6 +204,8 @@ void License::Clear() {
     {
         std::lock_guard<std::mutex> lk(m_mtx);
         m_key.clear();
+        m_account.clear();
+        m_token.clear();
         m_info = Info{};
         m_activated = false;
     }
@@ -199,18 +219,19 @@ void License::TryActivate() {
         m_lastError = "HTTPS account service not configured";
         return;
     }
-    std::string key, deviceId;
+    std::string key, deviceId, token;
     {
         std::lock_guard<std::mutex> lk(m_mtx);
         if (m_activating || m_key.empty()) return;
         m_activating = true;
         key = m_key;
         deviceId = m_deviceId.empty() ? "" : m_deviceId;
+        token = m_token;
     }
     if (deviceId.empty()) deviceId = DeviceId();
 
     const json req = {{"key", key}, {"device_id", deviceId}};
-    const auto resp = AccountRequest("/api/v1/activate", req.dump());
+    const auto resp = AccountRequest("/api/v1/activate", req.dump(), token);
 
     bool hardRefusal = false;
     std::string err;

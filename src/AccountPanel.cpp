@@ -204,7 +204,11 @@ class AccountPanel final : public wxPanel {
                 auto key = data.at("key").get<std::string>();
                 std::string error;
                 if (key != license.Key()) {
-                    if (!license.Set(key, error)) return Idle(tr("License activation failed."));
+                    // `id` is "provider:subject" — the account bound keys
+                    // are signed against; `session` lets /activate enforce it.
+                    if (!license.Set(key, data.at("id").get<std::string>(),
+                                     session, error))
+                        return Idle(tr("License activation failed."));
                     accountLid = license.GetInfo().lid;
                 }
                 email += "  /  Pro";

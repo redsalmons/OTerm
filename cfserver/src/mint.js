@@ -31,9 +31,11 @@ export async function signerCall(env, path, body, { admin = false } = {}) {
 /** Mint one license for an order and bind it to the account. */
 async function mintOne(env, job) {
   const result = await signerCall(env, "/admin/mint",
-    { note: job.order_id }, { admin: true });
+    { note: job.order_id, account_id: job.account_id }, { admin: true });
   if (!result || typeof result.key !== "string") return false;
-  const lic = await parseLicenseKey(result.key, env.LICENSE_PUBKEY);
+  // Issuer should have bound the key to the account; accept unbound too
+  // (older issuers) — binding is then server-side only.
+  const lic = await parseLicenseKey(result.key, env.LICENSE_PUBKEY, job.account_id);
   if (!lic) return false;
   const encrypted = await seal(env, `license:${lic.lidHash}`, result.key);
   const now = Math.floor(Date.now() / 1000);

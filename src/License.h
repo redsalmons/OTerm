@@ -15,7 +15,9 @@ class License {
 public:
     struct Info {
         bool valid = false;
+        bool bound = false;   // signature covers payload‖account (SPEC §1.1)
         std::string lid;      // 16-hex license id
+        std::string account;  // "provider:subject" the key is bound to (bound only)
         int feat = 0;
         long issuedDays = 0;
     };
@@ -32,13 +34,18 @@ public:
     std::string DeviceId();
 
     // Verify signature -> persist -> activate in background.
+    // `account` is the "provider:subject" id used for bound keys and is
+    // persisted alongside the key so offline verification still works;
+    // `token` (optional session) lets the server enforce ownership.
     // Only signature-level rejection makes Set() fail; server refusals
     // (revoked) revoke the grant via the activation
     // callback and surface through LastError().
-    bool Set(const std::string& key, std::string& errOut);
+    bool Set(const std::string& key, const std::string& account,
+             const std::string& token, std::string& errOut);
     void Clear();
 
-    static bool Parse(const std::string& key, Info& infoOut);
+    static bool Parse(const std::string& key, const std::string& account,
+                      Info& infoOut);
 
 private:
     License();
@@ -50,6 +57,8 @@ private:
 
     mutable std::mutex m_mtx;
     std::string m_key;
+    std::string m_account;  // persisted with the key for bound verification
+    std::string m_token;    // last session seen by Set(), activation only
     Info m_info;
     bool m_activated = false;
     bool m_activating = false;

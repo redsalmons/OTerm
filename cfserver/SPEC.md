@@ -57,6 +57,42 @@ signature = Ed25519(payload, issuer_private_key)
   keys. The same key/signature also unlocks Pro in the app — one
   credential serves both purposes.
 
+**Account binding**: a key may additionally be bound to an account at
+mint time. The payload is unchanged — the signature instead covers the
+payload concatenated with the account id:
+
+```text
+unbound signature = Ed25519(payload, issuer_private_key)
+bound signature   = Ed25519(payload || account_id, issuer_private_key)
+```
+
+`account_id` is the issuer-known account identifier
+(`provider:subject`, e.g. `github:12345`, `apple:000123…`) — an opaque
+third-party subject id, never an email or other PII. Nothing about the
+account is embedded in the key itself.
+
+Verification is two-mode and unambiguous — Ed25519 is deterministic, so
+a signature verifies under exactly one message:
+
+1. `verify(sig, payload)`          → ok ⇒ **unbound** key
+2. `verify(sig, payload ‖ acct)`   → ok ⇒ key **bound to acct**
+3. both fail                        ⇒ invalid key
+
+Verifying a bound key requires knowing its `account_id` first:
+
+- **Servers** resolve it from their own `licenses.account_id` record
+  (`lid_hash` lookup — they issued or imported the key).
+- **The client** gets it from `GET /api/v1/me` (`id` field) delivered
+  together with the key, and persists it alongside the key file for
+  offline verification.
+
+An unbound key can be **claimed**: the first authenticated activation
+writes the caller's `account_id` into `licenses.account_id` (see
+AUTH.md §Activation). Claimed and account-minted keys behave
+identically from then on. Rebinding an account-bound key to a different
+account is impossible — the signature is fixed; issue a replacement key
+instead (and revoke the old `lid`).
+
 **Gate rule**: the first request that would register a secret hash for an
 unknown `ns` MUST additionally carry
 

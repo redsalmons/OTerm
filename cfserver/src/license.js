@@ -24,24 +24,53 @@ export function hexToBytes(hex) {
   return out;
 }
 
+/** Signed message: payload, or payload ‖ account_id for bound keys. */
+function signedMessage(payload, acct) {
+  if (!acct) return payload;
+  const enc = new TextEncoder().encode(acct);
+  const m = new Uint8Array(payload.length + enc.length);
+  m.set(payload);
+  m.set(enc, payload.length);
+  return m;
+}
+
 /**
- * Parse + verify an OT- license key. Returns {lidHash, lid, feat,
- * issuedDays} or null. Layout: OT-<base32(payload)>-<base32(ed25519 sig)>;
- * payload (15 bytes): version:u8 | lid:8B | feat:u16 BE | issued_days:u32 BE.
+ * Structural parse WITHOUT signature verification (see SPEC.md §1.1) —
+ * lets callers look up a bound key's account (lid_hash → account_id)
+ * before verifying. Returns {lidHash, lid, feat, issuedDays, payload, sig}
+ * or null.
  */
-export async function parseLicenseKey(key, pubHex) {
-  if (!pubHex || typeof key !== "string") return null;
+export async function readLicensePayload(key) {
+  if (typeof key !== "string") return null;
   const m = LICENSE_PATTERN.exec(key);
   const payload = m ? base32Decode(m[1]) : null;
   const sig = m ? base32Decode(m[2]) : null;
   if (!(payload && payload.length === 15 && payload[0] === 1 &&
-        sig && sig.length === 64 &&
-        ed25519.verify(sig, payload, hexToBytes(pubHex)))) return null;
+        sig && sig.length === 64)) return null;
   const lidBytes = payload.subarray(1, 9);
   return {
+    payload,
+    sig,
     lidHash: await sha256Hex(lidBytes),
     lid: Array.from(lidBytes, b => b.toString(16).padStart(2, "0")).join(""),
     feat: (payload[9] << 8) | payload[10],
     issuedDays: (payload[11] << 24) | (payload[12] << 16) | (payload[13] << 8) | payload[14],
   };
+}
+
+/**
+ * Parse + verify an OT- license key. Pass `acct` ("provider:subject") to
+ * also accept account-bound keys (signature covers payload‖account_id).
+ * Returns {lidHash, lid, feat, issuedDays, bound, acct} or null.
+ */
+export async function parseLicenseKey(key, pubHex, acct = null) {
+  if (!pubHex) return null;
+  const p = await readLicensePayload(key);
+  if (!p) return null;
+  const pub = hexToBytes(pubHex);
+  if (ed25519.verify(p.sig, p.payload, pub))
+    return { ...p, payload: undefined, sig: undefined, bound: false, acct: null };
+  if (acct && ed25519.verify(p.sig, signedMessage(p.payload, acct), pub))
+    return { ...p, payload: undefined, sig: undefined, bound: true, acct };
+  return null;
 }

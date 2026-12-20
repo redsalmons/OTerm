@@ -11,7 +11,7 @@
  */
 
 import { limited, now as epoch, pairId, seal, sha256Hex, unseal } from "./security.js";
-import { hexToBytes, parseLicenseKey } from "./license.js";
+import { hexToBytes, parseLicenseKey, readLicensePayload } from "./license.js";
 import { appleCallback, applePoll, appleStart, deactivate, devices, issueSession, logout, me, oauth } from "./accounts.js";
 import { purchase, purchaseAccount, iapDone } from "./purchase.js";
 import { drainMintQueue } from "./mint.js";
@@ -43,10 +43,19 @@ function getSecret(request) {
  */
 async function checkLicense(env, request, ns) {
   if (!env.LICENSE_PUBKEY) return fail("license_required", 401);
-  const lic = await parseLicenseKey(request.headers.get("X-OT-License"), env.LICENSE_PUBKEY);
+  const key = request.headers.get("X-OT-License");
+  // Same two-mode verify as /activate: unbound first, then look up the
+  // owner account for bound keys (lid_hash → account_id).
+  let lic = await parseLicenseKey(key, env.LICENSE_PUBKEY);
   if (!lic) {
-    return fail(request.headers.get("X-OT-License") ? "license_invalid" : "license_required",
-                request.headers.get("X-OT-License") ? 403 : 401);
+    const p = await readLicensePayload(key);
+    const owner = p && await env.DB.prepare(
+      "SELECT account_id FROM licenses WHERE lid_hash=?").bind(p.lidHash).first();
+    if (owner?.account_id)
+      lic = await parseLicenseKey(key, env.LICENSE_PUBKEY, owner.account_id);
+  }
+  if (!lic) {
+    return fail(key ? "license_invalid" : "license_required", key ? 403 : 401);
   }
   if (await revoked(env, lic)) return fail("revoked", 403);
   const bound = await env.DB.prepare(
@@ -266,8 +275,27 @@ async function revoked(env, lic) {
 
 async function activation(env, request, activate) {
   const body = await readJson(request);
-  const lic = await parseLicenseKey(body?.key, env.LICENSE_PUBKEY);
+  const sess = await session(env, request);
+  // Unbound keys verify payload-only; bound keys need the account from our
+  // licenses table (lid_hash → account_id), then verify payload‖acct.
+  let lic = await parseLicenseKey(body?.key, env.LICENSE_PUBKEY);
+  let owner = null;
+  if (!lic) {
+    const p = await readLicensePayload(body?.key);
+    if (p) {
+      owner = await env.DB.prepare(
+        "SELECT account_id FROM licenses WHERE lid_hash=?").bind(p.lidHash).first();
+      if (owner?.account_id)
+        lic = await parseLicenseKey(body.key, env.LICENSE_PUBKEY, owner.account_id);
+    }
+  }
   if (!lic) return fail("license_invalid", 403);
+  if (owner === null)
+    owner = await env.DB.prepare(
+      "SELECT account_id FROM licenses WHERE lid_hash=?").bind(lic.lidHash).first();
+  // Authenticated callers may not activate someone else's key.
+  if (sess && owner?.account_id && owner.account_id !== sess.account_id)
+    return fail("wrong_account", 409);
   if (await revoked(env, lic)) return fail("revoked", 403);
   if (activate) {
     if (typeof body.device_id !== "string" || !body.device_id || body.device_id.length > 128)
@@ -275,8 +303,20 @@ async function activation(env, request, activate) {
     await env.DB.prepare(`INSERT INTO activations VALUES (?,?,?,?)
       ON CONFLICT(lid_hash,device_hash) DO UPDATE SET last_seen=excluded.last_seen`)
       .bind(lic.lidHash, await sha256Hex(body.device_id), epoch(), epoch()).run();
+    // Claim: unbound key + no recorded owner + session → becomes the
+    // caller's key (gift/Console-minted keys bind on first activation).
+    if (sess && !owner?.account_id) {
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE licenses SET account_id=? WHERE lid_hash=? AND account_id IS NULL"
+        ).bind(sess.account_id, lic.lidHash),
+        env.DB.prepare(
+          "UPDATE users SET key_lid_hash=? WHERE account_id=? AND key_lid_hash IS NULL"
+        ).bind(lic.lidHash, sess.account_id),
+      ]);
+    }
   }
-  return respond({ ok: true, valid: true });
+  return respond({ ok: true, valid: true, bound: lic.bound });
 }
 
 /** POST /api/v1/admin/users {email, password?, verified?} — create or fetch a local account. */
