@@ -257,14 +257,14 @@ public:
         auto pitch = new wxStaticText(this, wxID_ANY,
             tr("• End-to-end encrypted cloud sync — connections and settings\n"
                "• Works on every device you sign in: macOS, Windows, Linux"),
-            wxDefaultPosition, wxSize(380, -1), wxALIGN_CENTER_HORIZONTAL);
+            wxDefaultPosition, wxSize(380, -1));
         pitch->Wrap(380);
         layout->Add(pitch, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 4);
         auto notice = new wxStaticText(this, wxID_ANY,
             tr("Sign in with GitHub or Apple — OTerm never sees your password.\n"
                "Do not share your account — data syncs across all devices on it.\n"
                "The license follows your account; refunds revoke it."),
-            wxDefaultPosition, wxSize(380, -1), wxALIGN_CENTER_HORIZONTAL);
+            wxDefaultPosition, wxSize(380, -1));
         notice->Wrap(380);
         layout->Add(notice, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxALIGN_CENTER, 10);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(380, 54));
