@@ -176,7 +176,7 @@ class AccountPanel final : public wxPanel {
                         return Idle(tr("License activation failed."));
                     accountLid = license.GetInfo().lid;
                 }
-                email += "  /  Pro";
+                email += "\n" + tr("OTerm Pro is active on this account.");
             } else {
                 ClearAccountLicense();
                 email += "  /  Free";
@@ -248,6 +248,19 @@ class AccountPanel final : public wxPanel {
 public:
     explicit AccountPanel(wxWindow* parent) : wxPanel(parent) {
         auto layout = new wxBoxSizer(wxVERTICAL);
+        auto pitch = new wxStaticText(this, wxID_ANY,
+            tr("OTerm Pro · one-time purchase · bound to your account\n"
+               "• End-to-end encrypted cloud sync — connections & settings\n"
+               "• Works on every device you sign in: macOS, Windows, Linux"),
+            wxDefaultPosition, wxSize(380, -1));
+        pitch->Wrap(380);
+        layout->Add(pitch, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
+        auto notice = new wxStaticText(this, wxID_ANY,
+            tr("Sign in with GitHub or Apple — OTerm never sees your password.\n"
+               "The license follows your account; refunds revoke it."),
+            wxDefaultPosition, wxSize(380, -1));
+        notice->Wrap(380);
+        layout->Add(notice, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxALIGN_CENTER, 10);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(380, 54));
         layout->Add(status, 0, wxALL | wxALIGN_CENTER, 12);
         auto button = [&](const char* label, auto action) {

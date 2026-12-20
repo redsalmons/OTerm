@@ -482,6 +482,15 @@ msgstr "对方将加入你的同步空间，可看到你同步的设备与配置
 msgid "Account"
 msgstr "账号"
 
+msgid "OTerm Pro · one-time purchase · bound to your account\n• End-to-end encrypted cloud sync — connections & settings\n• Works on every device you sign in: macOS, Windows, Linux"
+msgstr "OTerm Pro · 一次性买断 · 绑定账号\n• 端到端加密云同步 —— 连接与配置\n• 任意登录设备通用：macOS、Windows、Linux"
+
+msgid "Sign in with GitHub or Apple — OTerm never sees your password.\nThe license follows your account; refunds revoke it."
+msgstr "通过 GitHub 或 Apple 登录 —— OTerm 不接触你的密码。\n授权跟随账号；退款将吊销授权。"
+
+msgid "OTerm Pro is active on this account."
+msgstr "此账号已激活 OTerm Pro。"
+
 msgid "Sign in to OTerm"
 msgstr "登录 OTerm"
 
