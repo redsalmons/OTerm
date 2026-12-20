@@ -369,3 +369,87 @@ msgstr "OceanTerm-käyttöopas"
 
 msgid "userManualNotFound"
 msgstr "Käyttöopasta ei löytynyt."
+
+msgid "sync"
+msgstr "Sync"
+
+msgid "syncEnable"
+msgstr "Enable sync"
+
+msgid "syncServer"
+msgstr "Server"
+
+msgid "syncCreateSpace"
+msgstr "Create sync space"
+
+msgid "syncPairCode"
+msgstr "Pairing code"
+
+msgid "syncJoinSpace"
+msgstr "Join space"
+
+msgid "syncMakeCode"
+msgstr "Generate pairing code"
+
+msgid "syncNow"
+msgstr "Sync now"
+
+msgid "syncLeave"
+msgstr "Leave space"
+
+msgid "syncLeaveConfirm"
+msgstr "Leave this sync space? This device will stop syncing."
+
+msgid "syncNotJoined"
+msgstr "Not joined. Create a space or join with a pairing code."
+
+msgid "syncStatusJoined"
+msgstr "Joined · %d members · last sync %s"
+
+msgid "syncThisDevice"
+msgstr "this device"
+
+msgid "syncPending"
+msgstr "awaiting endorsement"
+
+msgid "syncPairCodeTitle"
+msgstr "Pairing code"
+
+msgid "syncPairCodeHint"
+msgstr "Valid for 10 minutes, single use. Enter it on the new device."
+
+msgid "syncCodeFailed"
+msgstr "Failed to create pairing code"
+
+msgid "license"
+msgstr "License"
+
+msgid "licenseKey"
+msgstr "License key"
+
+msgid "licenseActivate"
+msgstr "Activate"
+
+msgid "licenseRemove"
+msgstr "Remove"
+
+msgid "licenseStatusFree"
+msgstr "OTerm Free"
+
+msgid "licenseStatusPro"
+msgstr "OTerm Pro · license %s"
+
+msgid "licenseActivated"
+msgstr "activated"
+
+msgid "licensePending"
+msgstr "activation pending"
+
+msgid "licenseInvalid"
+msgstr "Invalid license key"
+
+msgid "licenseShareWarn"
+msgstr "Devices using the same license share one sync space and its config. Do not share your key."
+
+msgid "syncPairCodeWarn"
+msgstr "The other device will join your space and can see synced devices and settings."

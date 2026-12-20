@@ -369,3 +369,87 @@ msgstr "OceanTerm 使用手冊"
 
 msgid "userManualNotFound"
 msgstr "找不到使用手冊。"
+
+msgid "sync"
+msgstr "同步"
+
+msgid "syncEnable"
+msgstr "啟用同步"
+
+msgid "syncServer"
+msgstr "伺服器"
+
+msgid "syncCreateSpace"
+msgstr "建立同步空間"
+
+msgid "syncPairCode"
+msgstr "配對碼"
+
+msgid "syncJoinSpace"
+msgstr "加入空間"
+
+msgid "syncMakeCode"
+msgstr "產生配對碼"
+
+msgid "syncNow"
+msgstr "立即同步"
+
+msgid "syncLeave"
+msgstr "退出空間"
+
+msgid "syncLeaveConfirm"
+msgstr "退出此同步空間？本裝置將停止同步。"
+
+msgid "syncNotJoined"
+msgstr "尚未加入同步空間。可建立空間或輸入配對碼加入。"
+
+msgid "syncStatusJoined"
+msgstr "已加入 · %d 位成員 · 上次同步 %s"
+
+msgid "syncThisDevice"
+msgstr "本裝置"
+
+msgid "syncPending"
+msgstr "等待授權"
+
+msgid "syncPairCodeTitle"
+msgstr "配對碼"
+
+msgid "syncPairCodeHint"
+msgstr "10 分鐘內有效，僅可使用一次。請在新裝置上輸入。"
+
+msgid "syncCodeFailed"
+msgstr "配對碼產生失敗"
+
+msgid "license"
+msgstr "授權"
+
+msgid "licenseKey"
+msgstr "授權碼"
+
+msgid "licenseActivate"
+msgstr "啟用"
+
+msgid "licenseRemove"
+msgstr "移除"
+
+msgid "licenseStatusFree"
+msgstr "OTerm 免費版"
+
+msgid "licenseStatusPro"
+msgstr "OTerm Pro · 授權 %s"
+
+msgid "licenseActivated"
+msgstr "已啟用"
+
+msgid "licensePending"
+msgstr "待啟用"
+
+msgid "licenseInvalid"
+msgstr "無效的授權碼"
+
+msgid "licenseShareWarn"
+msgstr "使用同一授權的裝置共享同一個同步空間及其設定，請勿與他人分享您的授權碼。"
+
+msgid "syncPairCodeWarn"
+msgstr "對方將加入你的同步空間，可看到你同步的裝置與設定。"
