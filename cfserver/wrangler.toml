@@ -15,7 +15,22 @@ migrations_dir = "migrations"
 # (the private key NEVER belongs here or anywhere near this repo).
 [vars]
 LICENSE_PUBKEY = "e40ef72ecc5bf6afd2feadfdd54e47c23849bc651784d9135967f0c530512d3a"
+# Apple Sign-In audience (the app's bundle id / Services ID). Required to
+# enable /v1/auth/oauth provider=apple.
+# APPLE_CLIENT_ID = "com.oceanbit.oterm"
+# StoreKit product id verified in /v1/iap/verify.
+# APPLE_PRODUCT_ID = "oterm_pro_lifetime"
+# PRIVATE_LOGIN = "1" enables password login for private-network accounts.
+# Creem checkout channel — secrets CREEM_API_KEY and CREEM_WEBHOOK_SECRET
+# are set via wrangler secret; defaults to https://api.creem.io.
+# CREEM_API_BASE = "https://api.creem.io"
+# CREEM_PRODUCT_ID = "prod_..."
+# Sign in with Apple — web flow for non-Apple platforms (Services ID).
+# Secret APPLE_WEB_KEY (.p8) is set via wrangler secret.
+# APPLE_WEB_CLIENT_ID = "com.oceanterm.signin"
+# APPLE_TEAM_ID = "..."
+# APPLE_KEY_ID = "..."
 
-# Optional: daily cleanup of expired pairing codes
-# [triggers]
-# crons = ["17 * * * *"]
+# Cleanup + mint-queue retries (purchases mint inline; this catches failures)
+[triggers]
+crons = ["* * * * *"]

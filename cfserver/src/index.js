@@ -10,16 +10,19 @@
  * API: see SPEC.md
  */
 
-import { ed25519 } from "@noble/curves/ed25519.js";
+import { limited, now as epoch, pairId, seal, sha256Hex, unseal } from "./security.js";
+import { hexToBytes, parseLicenseKey } from "./license.js";
+import { appleCallback, applePoll, appleStart, deactivate, devices, issueSession, logout, me, oauth } from "./accounts.js";
+import { purchase, purchaseAccount, iapDone } from "./purchase.js";
+import { drainMintQueue } from "./mint.js";
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
+const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MAX_OBJECT_BYTES = 1024 * 1024;        // 1 MB per object
 const PAIR_TTL_SECONDS = 600;                // pairing code lifetime
 const CLAIM_MAX_PER_MINUTE = 20;             // per-IP claim rate limit
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
 const OBJECT_NAMES = new Set(["devices", "settings", "keys"]);
 const NS_PATTERN = /^[0-9a-f]{32}$/;
-const LICENSE_PATTERN = /^OT-([A-Za-z2-7]+)-([A-Za-z2-7]+)$/;
 
 function respond(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -29,64 +32,28 @@ function fail(code, status) {
   return respond({ error: code }, status);
 }
 
-async function sha256Hex(data) {
-  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
-}
-
 function getSecret(request) {
   const s = request.headers.get("X-OT-Secret");
   return s && s.length >= 16 && s.length <= 128 ? s : null;
 }
 
-const B32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-function base32Decode(text) {
-  let bits = 0, value = 0;
-  const out = new Uint8Array(Math.floor(text.length * 5 / 8));
-  let i = 0;
-  for (const ch of text.toUpperCase()) {
-    const idx = B32_ALPHABET.indexOf(ch);
-    if (idx === -1) return null;
-    value = (value << 5) | idx;
-    bits += 5;
-    if (bits >= 8) { out[i++] = (value >>> (bits - 8)) & 0xff; bits -= 8; }
-  }
-  return out.subarray(0, i);
-}
-
-function hexToBytes(hex) {
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
-  return out;
-}
-
 /**
  * License gate for space creation (first contact with an unknown ns).
  * Returns the license-id hash on success, or a failure Response.
- * Layout: OT-<base32(payload)>-<base32(ed25519 sig)>;
- * payload (15 bytes): version:u8 | lid:8B | feat:u16 BE | issued_days:u32 BE.
  */
 async function checkLicense(env, request, ns) {
   if (!env.LICENSE_PUBKEY) return fail("license_required", 401);
-  const key = request.headers.get("X-OT-License");
-  if (!key) return fail("license_required", 401);
-
-  const m = LICENSE_PATTERN.exec(key);
-  const payload = m ? base32Decode(m[1]) : null;
-  const sig = m ? base32Decode(m[2]) : null;
-  const valid = payload && payload.length === 15 && payload[0] === 1 &&
-                sig && sig.length === 64 &&
-                ed25519.verify(sig, payload, hexToBytes(env.LICENSE_PUBKEY));
-  if (!valid) return fail("license_invalid", 403);
-
-  const lidHash = await sha256Hex(payload.subarray(1, 9));
+  const lic = await parseLicenseKey(request.headers.get("X-OT-License"), env.LICENSE_PUBKEY);
+  if (!lic) {
+    return fail(request.headers.get("X-OT-License") ? "license_invalid" : "license_required",
+                request.headers.get("X-OT-License") ? 403 : 401);
+  }
+  if (await revoked(env, lic)) return fail("revoked", 403);
   const bound = await env.DB.prepare(
     "SELECT ns FROM license_spaces WHERE lid_hash = ?"
-  ).bind(lidHash).first();
+  ).bind(lic.lidHash).first();
   if (bound && bound.ns !== ns) return fail("license_in_use", 409);
-  return lidHash;
+  return lic.lidHash;
 }
 
 /**
@@ -207,9 +174,11 @@ async function handlePair(env, request) {
   const expires = Math.floor(Date.now() / 1000) + PAIR_TTL_SECONDS;
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomCode();
+    const id = await pairId(env, code);
+    const encrypted = await seal(env, `pair:${id}:${expires}`, payload);
     const result = await env.DB.prepare(
       "INSERT OR IGNORE INTO pairs (code, payload, expires_at) VALUES (?, ?, ?)"
-    ).bind(code, payload, expires).run();
+    ).bind(id, encrypted, expires).run();
     if (result.meta.changes === 1) {
       return respond({ code, expires_in: PAIR_TTL_SECONDS });
     }
@@ -217,33 +186,9 @@ async function handlePair(env, request) {
   return fail("retry", 500);
 }
 
-async function claimRateLimited(env, ip) {
-  const now = Math.floor(Date.now() / 1000);
-  const row = await env.DB.prepare(
-    "SELECT window_start, count FROM claim_attempts WHERE ip = ?"
-  ).bind(ip).first();
-  if (!row) {
-    await env.DB.prepare(
-      "INSERT INTO claim_attempts (ip, window_start, count) VALUES (?, ?, 1)"
-    ).bind(ip, now).run();
-    return false;
-  }
-  if (now - row.window_start >= 60) {
-    await env.DB.prepare(
-      "UPDATE claim_attempts SET window_start = ?, count = 1 WHERE ip = ?"
-    ).bind(now, ip).run();
-    return false;
-  }
-  if (row.count >= CLAIM_MAX_PER_MINUTE) return true;
-  await env.DB.prepare(
-    "UPDATE claim_attempts SET count = count + 1 WHERE ip = ?"
-  ).bind(ip).run();
-  return false;
-}
-
 async function handleClaim(env, request) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  if (await claimRateLimited(env, ip)) return fail("rate_limited", 429);
+  if (await limited(env, `claim:${ip}`, CLAIM_MAX_PER_MINUTE, 60)) return fail("rate_limited", 429);
 
   let data;
   try { data = await request.json(); } catch { return fail("bad_json", 400); }
@@ -251,11 +196,227 @@ async function handleClaim(env, request) {
   if (typeof code !== "string" || code.length > 16) return fail("bad_code", 400);
 
   // Atomic one-time claim: only a live record can be deleted, and only once.
+  const id = await pairId(env, code.toUpperCase());
   const row = await env.DB.prepare(
-    "DELETE FROM pairs WHERE code = ? AND expires_at > ? RETURNING payload"
-  ).bind(code.toUpperCase(), Math.floor(Date.now() / 1000)).first();
+    "DELETE FROM pairs WHERE code = ? AND expires_at > ? RETURNING payload, expires_at"
+  ).bind(id, epoch()).first();
   if (!row) return fail("invalid_code", 404);
-  return respond({ payload: row.payload });
+  return respond({ payload: await unseal(env, `pair:${id}:${row.expires_at}`, row.payload) });
+}
+
+// ---------- admin (operator / self-hosted admin, X-Admin-Token) ----------
+
+function timingSafeEq(a, b) {
+  const ba = new TextEncoder().encode(a), bb = new TextEncoder().encode(b);
+  if (ba.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i];
+  return diff === 0;
+}
+
+function isAdmin(env, request) {
+  const t = request.headers.get("X-Admin-Token");
+  return !!(env.ADMIN_TOKEN && typeof t === "string" && timingSafeEq(t, env.ADMIN_TOKEN));
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PBKDF2_ITERATIONS = 600_000;
+
+async function readJson(request) {
+  try { return await request.json(); } catch { return null; }
+}
+
+/** PBKDF2-SHA256 password hash, stored as "iter$saltHex$hashHex". */
+async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Array(16))) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", iterations: PBKDF2_ITERATIONS, salt }, key, 256);
+  const hex = (u8) => Array.from(u8, b => b.toString(16).padStart(2, "0")).join("");
+  return { passHash: `${PBKDF2_ITERATIONS}$${hex(salt)}$${hex(new Uint8Array(bits))}`,
+           salt: hex(salt) };
+}
+
+async function login(env, request) {
+  if (env.PRIVATE_LOGIN !== "1") return fail("not_found", 404);
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (await limited(env, `login:${ip}`, 30, 300)) return fail("rate_limited", 429);
+  const body = await readJson(request);
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!EMAIL_PATTERN.test(email) || email.length > 254 ||
+      typeof body.password !== "string" || body.password.length > 1024) return fail("bad_request", 400);
+  const accountId = `local:${email}`;
+  if (await limited(env, `user:${await sha256Hex(accountId)}`, 5, 300)) return fail("rate_limited", 429);
+  const row = await env.DB.prepare("SELECT pass_hash,salt FROM users WHERE account_id=?").bind(accountId).first();
+  const { passHash } = await hashPassword(body.password, row?.salt ? hexToBytes(row.salt) : undefined);
+  if (!row?.pass_hash || !timingSafeEq(passHash, row.pass_hash)) return fail("unauthorized", 401);
+  return respond(await issueSession(env, accountId));
+}
+
+async function session(env, request) {
+  const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization") || "");
+  if (!token) return null;
+  return env.DB.prepare("SELECT account_id FROM sessions WHERE token_hash=? AND expires_at>?")
+    .bind(await sha256Hex(token[1]), epoch()).first();
+}
+
+async function revoked(env, lic) {
+  return env.DB.prepare("SELECT 1 FROM revoked_licenses WHERE lid_hash=?").bind(lic.lidHash).first();
+}
+
+async function activation(env, request, activate) {
+  const body = await readJson(request);
+  const lic = await parseLicenseKey(body?.key, env.LICENSE_PUBKEY);
+  if (!lic) return fail("license_invalid", 403);
+  if (await revoked(env, lic)) return fail("revoked", 403);
+  if (activate) {
+    if (typeof body.device_id !== "string" || !body.device_id || body.device_id.length > 128)
+      return fail("bad_device", 400);
+    await env.DB.prepare(`INSERT INTO activations VALUES (?,?,?,?)
+      ON CONFLICT(lid_hash,device_hash) DO UPDATE SET last_seen=excluded.last_seen`)
+      .bind(lic.lidHash, await sha256Hex(body.device_id), epoch(), epoch()).run();
+  }
+  return respond({ ok: true, valid: true });
+}
+
+/** POST /api/v1/admin/users {email, password?, verified?} — create or fetch a local account. */
+async function handleAdminUserCreate(env, request) {
+  const body = await readJson(request);
+  const emailLc = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!EMAIL_PATTERN.test(emailLc)) return fail("bad_email", 400);
+  const accountId = `local:${emailLc}`;
+  const now = Math.floor(Date.now() / 1000);
+  if (body.password !== undefined && (typeof body.password !== "string" ||
+      body.password.length < 12 || body.password.length > 1024)) return fail("bad_password", 400);
+  const credentials = body.password ? await hashPassword(body.password) : null;
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO users (account_id, email_lc, verified, created_at) VALUES (?, ?, ?, ?)"
+  ).bind(accountId, emailLc, body?.verified ? 1 : 0, now).run();
+  if (credentials) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET pass_hash = ?, salt = ? WHERE account_id = ?")
+        .bind(credentials.passHash, credentials.salt, accountId),
+      env.DB.prepare("DELETE FROM sessions WHERE account_id=?").bind(accountId)
+    ]);
+  }
+  const row = await env.DB.prepare(
+    "SELECT account_id, email_lc, verified, key_lid_hash, created_at FROM users WHERE account_id = ?"
+  ).bind(accountId).first();
+  return respond(row);
+}
+
+/** GET /api/v1/admin/users — list accounts. */
+async function handleAdminUserList(env) {
+  const rows = await env.DB.prepare(
+    "SELECT account_id, email_lc, verified, key_lid_hash, created_at FROM users ORDER BY created_at"
+  ).all();
+  return respond({ users: rows.results });
+}
+
+/**
+ * POST /api/v1/admin/keys/import — import issued license(s).
+ * Body: {key, dept?} or {keys: [{key, dept?}, ...]} for batch purchases
+ * (one order → N keys, e.g. one per department).
+ * Returns per-item results: ok | license_invalid | already_imported.
+ */
+async function handleAdminKeyImport(env, request) {
+  const body = await readJson(request);
+  const items = Array.isArray(body?.keys) ? body.keys
+              : body?.key ? [body] : null;
+  if (!items || items.length === 0 || items.length > 200)
+    return fail("bad_request", 400);
+
+  const results = [];
+  for (const item of items) {
+    const lic = await parseLicenseKey(item?.key, env.LICENSE_PUBKEY);
+    if (!lic) { results.push({ status: "license_invalid" }); continue; }
+    const encrypted = await seal(env, `license:${lic.lidHash}`, item.key);
+    const r = await env.DB.prepare(
+      "INSERT OR IGNORE INTO licenses (lid_hash, account_id, key, dept, minted_at) VALUES (?, NULL, ?, ?, ?)"
+    ).bind(lic.lidHash, encrypted, item?.dept ?? null, lic.issuedDays).run();
+    results.push(r.meta.changes === 0
+      ? { lid: lic.lid, status: "already_imported" }
+      : { lid: lic.lid, lid_hash: lic.lidHash, status: "ok" });
+  }
+  return respond({ results });
+}
+
+/** GET /api/v1/admin/keys — list imported licenses (no raw key material). */
+async function handleAdminKeyList(env) {
+  const rows = await env.DB.prepare(
+    "SELECT lid_hash, account_id, dept, minted_at FROM licenses ORDER BY minted_at"
+  ).all();
+  return respond({ licenses: rows.results });
+}
+
+/**
+ * GET /api/v1/admin/keys/export?dept= — export raw keys in the same shape
+ * the import endpoint accepts, so a purchased batch can be carried into
+ * a private-network deployment as-is.
+ */
+async function handleAdminKeyExport(env, request) {
+  if (!env.EXPORT_TOKEN || env.EXPORT_TOKEN === env.ADMIN_TOKEN ||
+      !timingSafeEq(request.headers.get("X-Export-Token") || "", env.EXPORT_TOKEN))
+    return fail("export_forbidden", 403);
+  const dept = new URL(request.url).searchParams.get("dept");
+  const rows = dept
+    ? await env.DB.prepare(
+        "SELECT lid_hash, key, dept FROM licenses WHERE dept = ? ORDER BY minted_at"
+      ).bind(dept).all()
+    : await env.DB.prepare(
+        "SELECT lid_hash, key, dept FROM licenses ORDER BY minted_at"
+      ).all();
+  const keys = [];
+  for (const row of rows.results) {
+    keys.push({ key: await unseal(env, `license:${row.lid_hash}`, row.key), dept: row.dept });
+  }
+  await env.DB.prepare("INSERT INTO admin_audit(action,source_ip,dept,item_count,created_at) VALUES (?,?,?,?,?)")
+    .bind("export", request.headers.get("CF-Connecting-IP") || "unknown", dept, keys.length, epoch()).run();
+  return respond({ keys });
+}
+
+async function migrateKeys(env) {
+  const { results } = await env.DB.prepare("SELECT lid_hash,key FROM licenses WHERE key LIKE 'OT-%' LIMIT 25").all();
+  const updates = [];
+  for (const row of results) {
+    const key = await seal(env, `license:${row.lid_hash}`, row.key);
+    updates.push(env.DB.prepare("UPDATE licenses SET key=? WHERE lid_hash=? AND key LIKE 'OT-%'")
+      .bind(key, row.lid_hash));
+  }
+  if (updates.length) await env.DB.batch(updates);
+  return respond({ migrated: updates.length });
+}
+
+/** POST /api/v1/admin/bind {account, lid|lid_hash} — attach a license to an account. */
+async function handleAdminBind(env, request) {
+  const body = await readJson(request);
+  const accountId = typeof body?.account === "string" && /^[a-z0-9_]+:\S{1,128}$/i.test(body.account)
+    ? body.account
+    : typeof body?.email === "string" && EMAIL_PATTERN.test(body.email.trim())
+      ? `local:${body.email.trim().toLowerCase()}` : null;
+  if (!accountId) return fail("bad_account", 400);
+  let lidHash = body?.lid_hash;
+  if (!lidHash && typeof body?.lid === "string" && /^[0-9a-f]{16}$/i.test(body.lid))
+    lidHash = await sha256Hex(hexToBytes(body.lid.toLowerCase()));
+  if (typeof lidHash !== "string" || !/^[0-9a-f]{64}$/i.test(lidHash))
+    return fail("bad_lid", 400);
+
+  const lic = await env.DB.prepare(
+    "SELECT lid_hash FROM licenses WHERE lid_hash = ?"
+  ).bind(lidHash.toLowerCase()).first();
+  if (!lic) return fail("license_not_found", 404);
+  const user = await env.DB.prepare(
+    "SELECT account_id FROM users WHERE account_id = ?"
+  ).bind(accountId).first();
+  if (!user) return fail("user_not_found", 404);
+
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET key_lid_hash = ? WHERE account_id = ?")
+      .bind(lidHash.toLowerCase(), accountId),
+    env.DB.prepare("UPDATE licenses SET account_id = ? WHERE lid_hash = ?")
+      .bind(accountId, lidHash.toLowerCase()),
+  ]);
+  return respond({ ok: true, account_id: accountId, lid_hash: lidHash.toLowerCase() });
 }
 
 async function lazyCleanup(env) {
@@ -271,29 +432,72 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
-      const parts = url.pathname.split("/").filter(Boolean); // e.g. ["v1", ns, "obj", name]
+      // All endpoints live under /api/v1; anything else is not ours.
+      const parts = url.pathname.split("/").filter(Boolean); // e.g. ["api","v1",ns,"obj",name]
+      if (parts[0] !== "api" || parts[1] !== "v1") return fail("not_found", 404);
+      const path = `/${parts.slice(2).join("/")}`;
+      const rest = parts.slice(2);
       const method = request.method;
 
-      if (parts[0] === "v1" && parts[1] === "pair" && method === "POST") {
-        return await handlePair(env, request);
+      if (method === "GET") {
+        if (path === "/auth/apple/poll") return await applePoll(env, request);
+        if (path === "/iap/done") return iapDone();
+        if (path === "/iap/account")
+          return await purchaseAccount(env, await session(env, request));
+        if (path === "/me") return await me(env, await session(env, request));
+        if (path === "/me/devices")
+          return await devices(env, await session(env, request));
       }
-      if (parts[0] === "v1" && parts[1] === "claim" && method === "POST") {
-        return await handleClaim(env, request);
+      if (method === "POST") {
+        if (path === "/auth/login") return await login(env, request);
+        if (path === "/auth/oauth") return await oauth(env, request);
+        if (path === "/auth/apple/start") return await appleStart(env, request);
+        if (path === "/auth/apple/callback") return await appleCallback(env, request);
+        if (path === "/auth/logout") return await logout(env, request);
+        if (path === "/me/deactivate")
+          return await deactivate(env, request, await session(env, request));
+        if (path === "/activate" || path === "/status")
+          return await activation(env, request, path === "/activate");
+        if (path === "/webhook/creem" || path === "/iap/verify" ||
+            path === "/iap/checkout" || path === "/webhook/apple")
+          return await purchase(env, request, session);
+        if (path === "/pair") return await handlePair(env, request);
+        if (path === "/claim") return await handleClaim(env, request);
       }
 
-      if (parts[0] === "v1" && parts.length >= 3 && NS_PATTERN.test(parts[1])) {
-        const ns = parts[1];
+      if (rest[0] === "admin") {
+        if (env.DISABLE_PUBLIC_ADMIN === "1") return fail("not_found", 404);
+        if (!isAdmin(env, request)) return fail("unauthorized", 401);
+        if (rest[1] === "users") {
+          if (method === "POST") return await handleAdminUserCreate(env, request);
+          if (method === "GET") return await handleAdminUserList(env);
+        }
+        if (rest[1] === "keys") {
+          if (rest[2] === "migrate" && method === "POST") return await migrateKeys(env);
+          if (rest[2] === "import" && method === "POST")
+            return await handleAdminKeyImport(env, request);
+          if (rest[2] === "export" && method === "GET")
+            return await handleAdminKeyExport(env, request);
+          if (!rest[2] && method === "GET") return await handleAdminKeyList(env);
+        }
+        if (rest[1] === "bind" && method === "POST")
+          return await handleAdminBind(env, request);
+        return fail("not_found", 404);
+      }
+
+      if (rest.length >= 2 && NS_PATTERN.test(rest[0])) {
+        const ns = rest[0];
         const denied = await authorize(env, request, ns);
         if (denied) return denied;
         await lazyCleanup(env);
 
-        if (parts[2] === "manifest" && parts.length === 3) {
+        if (rest[1] === "manifest" && rest.length === 2) {
           if (method === "GET") return await handleGetManifest(env, request, ns);
           if (method === "PUT") return await handlePutManifest(env, request, ns);
         }
-        if (parts[2] === "obj" && parts.length === 4 && OBJECT_NAMES.has(parts[3])) {
-          if (method === "GET") return await handleGetObject(env, request, ns, parts[3]);
-          if (method === "PUT") return await handlePutObject(env, request, ns, parts[3]);
+        if (rest[1] === "obj" && rest.length === 3 && OBJECT_NAMES.has(rest[2])) {
+          if (method === "GET") return await handleGetObject(env, request, ns, rest[2]);
+          if (method === "PUT") return await handlePutObject(env, request, ns, rest[2]);
         }
         return fail("not_found", 404);
       }
@@ -304,10 +508,13 @@ export default {
     }
   },
 
-  // Periodic cleanup (optional cron trigger)
+  // Periodic cleanup + mint-queue retries (cron trigger)
   async scheduled(event, env) {
+    await env.DB.prepare("DELETE FROM claim_attempts WHERE window_start <= ?").bind(epoch() - 300).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(epoch()).run();
     await env.DB.prepare(
       "DELETE FROM pairs WHERE expires_at <= ?"
     ).bind(Math.floor(Date.now() / 1000)).run();
+    await drainMintQueue(env);
   },
 };

@@ -4,13 +4,17 @@
   "private": true,
   "description": "OTerm sync backend - zero-knowledge encrypted blob store (Cloudflare Worker + D1)",
   "scripts": {
+    "test": "node --test tools/security.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:create": "wrangler d1 create oterm-sync",
     "db:init": "wrangler d1 execute oterm-sync --file=schema.sql",
-    "db:init:local": "wrangler d1 execute oterm-sync --local --file=schema.sql"
+    "db:init:local": "wrangler d1 execute oterm-sync --local --file=schema.sql",
+    "setup": "bash tools/deploy.sh"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261216.0",
     "wrangler": "^4.0.0"
   },
   "dependencies": {

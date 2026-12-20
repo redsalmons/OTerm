@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { ed25519 } from "@noble/curves/ed25519.js";
+import { build } from "esbuild";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+
+test("account and sync security on an isolated Worker and D1", async t => {
+  const seed = randomBytes(32);
+  const apple = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const license = execFileSync(process.execPath, ["tools/keygen.mjs", "mint", seed.toString("hex")],
+    { encoding: "utf8" }).match(/OT-[A-Z2-7-]+/)[0];
+  const bindings = {
+    APPLE_CLIENT_ID: "test.app",
+    LICENSE_PUBKEY: Buffer.from(ed25519.getPublicKey(seed)).toString("hex"),
+    STORAGE_KEY: randomBytes(32).toString("hex"), PRIVATE_LOGIN: "1",
+    ADMIN_TOKEN: "local-admin", EXPORT_TOKEN: "local-export",
+    APPLE_PRODUCT_ID: "pro", SIGNER_ACCESS_ID: "test-id", SIGNER_ACCESS_SECRET: "test-secret",
+    APPLE_WEB_CLIENT_ID: "com.test.web", APPLE_TEAM_ID: "TEAM42", APPLE_KEY_ID: "KID42",
+    APPLE_WEB_KEY: generateKeyPairSync("ec", { namedCurve: "P-256" })
+      .privateKey.export({ format: "pem", type: "pkcs8" }),
+    CREEM_API_KEY: "creem-test-key", CREEM_WEBHOOK_SECRET: "whsec",
+    CREEM_PRODUCT_ID: "prod_test", CREEM_API_BASE: "https://test-api.creem.io"
+  };
+  const script = await build({ entryPoints: ["src/index.js"], bundle: true, format: "esm", write: false });
+  let token;
+  let redirect = true;
+  let creemRequest;
+  let webIdToken;
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: script.outputFiles[0].text, d1Databases: ["DB"], bindings,
+    compatibilityDate: "2025-01-01",
+    outboundService: async request => {
+      if (request.url === "https://appleid.apple.com/auth/keys")
+        return Response.json({ keys: [{ ...apple.publicKey.export({ format: "jwk" }), kid: "test", use: "sig" }] });
+      if (request.url === "https://api.github.com/user") return Response.json({ id: 123 });
+      if (request.url === "https://api.github.com/user/emails")
+        return Response.json([{ primary: true, verified: true, email: "github@example.org" }]);
+      if (request.url === "https://test-api.creem.io/v1/checkouts") {
+        assert.equal(request.headers.get("x-api-key"), bindings.CREEM_API_KEY);
+        const body = await request.json();
+        creemRequest = body;
+        return Response.json({ id: "ch_test", checkout_url: "https://checkout.creem.io/ch_test" });
+      }
+      if (request.url === "https://appleid.apple.com/auth/token") {
+        const form = await request.text();
+        assert.match(form, /client_id=com\.test\.web/);
+        assert.match(form, /grant_type=authorization_code/);
+        return Response.json({ id_token: webIdToken });
+      }
+      assert.equal(request.url, "https://oceanterm.freedomsalmon.com/internal/verify-iap");
+      assert.equal(request.headers.get("CF-Access-Client-Id"), bindings.SIGNER_ACCESS_ID);
+      assert.equal(request.headers.get("CF-Access-Client-Secret"), bindings.SIGNER_ACCESS_SECRET);
+      assert.equal(request.headers.get("Authorization"), null);
+      if (redirect) return Response.redirect("https://login.example.org/");
+      return Response.json({
+        originalTransactionId: "123", appAccountToken: token, type: "Non-Consumable",
+        productId: "pro", environment: "Production"
+      });
+    }
+  }));
+  t.after(() => mf.dispose());
+  const db = await mf.getD1Database("DB");
+  const sql = readFileSync("schema.sql", "utf8").replace(/^--.*$/gm, "");
+  for (const statement of sql.split(/;\s*(?=CREATE|$)/).filter(s => s.trim()))
+    await db.prepare(statement).run();
+  const query = sql => db.prepare(sql).first();
+  const call = async (path, body, headers = {}, status = 200) => {
+    const res = await mf.dispatchFetch("https://worker.test" + path, {
+      method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined
+    });
+    if (res.status === 500) throw Error(await res.text());
+    const data = await res.json();
+    assert.equal(res.status, status, `${path}: ${res.status} ${data.error || ""}`);
+    return data;
+  };
+  const admin = { "X-Admin-Token": bindings.ADMIN_TOKEN };
+  const appleToken = extra => {
+    const encode = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const payload = { iss: "https://appleid.apple.com", aud: bindings.APPLE_CLIENT_ID,
+      exp: Math.floor(Date.now() / 1000) + 300, sub: "test-user", ...extra };
+    const data = `${encode({ alg: "RS256", kid: "test" })}.${encode(payload)}`;
+    return { provider: "apple", credential: data + "." +
+      sign("sha256", Buffer.from(data), apple.privateKey).toString("base64url") };
+  };
+  const oauth = async body => {
+    const login = await call("/api/v1/auth/oauth", body);
+    return { Authorization: `Bearer ${login.token}` };
+  };
+  const github = await oauth({ provider: "github", credential: "test-credential" });
+  const me0 = await call("/api/v1/me", null, github);
+  assert.equal(me0.id, "github:123");
+  assert.equal(me0.email, "github@example.org");
+  await call("/api/v1/auth/logout", {}, github);
+  await call("/api/v1/me", null, github, 401);
+  // Same email on another provider is a separate account — never linked.
+  const other = await oauth(appleToken({ email: "github@example.org", email_verified: true }));
+  assert.equal((await call("/api/v1/me", null, other)).id, "apple:test-user");
+  // Email is optional: a provider that returns none still gets an account.
+  const noMail = await oauth(appleToken({ sub: "no-mail", email_verified: false }));
+  const meNoMail = await call("/api/v1/me", null, noMail);
+  assert.equal(meNoMail.id, "apple:no-mail");
+  assert.equal(meNoMail.email, null);
+  await oauth(appleToken({ email: "apple@example.org", email_verified: "true" }));
+  const repeat = await oauth(appleToken({}));
+  assert.equal((await call("/api/v1/me", null, repeat)).email, "apple@example.org");
+  await call("/api/v1/auth/oauth", appleToken({ exp: 1 }), {}, 403);
+
+  // ---- Sign in with Apple: web flow (Windows/Linux) ----
+  webIdToken = appleToken({ aud: bindings.APPLE_WEB_CLIENT_ID,
+    email: "web@example.org", email_verified: "true" }).credential;
+  const { url, state } = await call("/api/v1/auth/apple/start", {});
+  assert.match(url, new RegExp(`^https://appleid\\.apple\\.com/auth/authorize\\?client_id=${bindings.APPLE_WEB_CLIENT_ID}`));
+  assert.match(url, /response_mode=form_post/);
+  const poll = s => mf.dispatchFetch(
+    `https://worker.test/api/v1/auth/apple/poll?state=${s}`).then(r => r.json());
+  assert.equal((await poll(state)).pending, true);
+  await mf.dispatchFetch("https://worker.test/api/v1/auth/apple/callback", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `state=${"0".repeat(64)}&code=abc` }).then(r => r.text())
+    .then(t => assert.match(t, /failed/));
+  const cb = await mf.dispatchFetch("https://worker.test/api/v1/auth/apple/callback", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `state=${state}&code=abc` });
+  assert.match(await cb.text(), /Signed in/);
+  const webSession = await poll(state);
+  assert.match(webSession.token, /^[a-f0-9]{64}$/);
+  assert.equal((await call("/api/v1/me", null,
+    { Authorization: `Bearer ${webSession.token}` })).id, "apple:test-user");
+  assert.equal((await poll(state)).error, "expired");
+  const exporter = { ...admin, "X-Export-Token": bindings.EXPORT_TOKEN };
+  const { results } = await call("/api/v1/admin/keys/import", { key: license }, admin);
+  assert.equal(results[0].status, "ok");
+  await call("/api/v1/admin/bind", { account: "apple:test-user", lid: results[0].lid }, admin);
+  assert.equal((await call("/api/v1/me", null, repeat)).key, license);
+  assert.match((await query("SELECT key FROM licenses")).key, /^v1:/);
+  await call("/api/v1/admin/keys/export", null, admin, 403);
+  assert.equal((await call("/api/v1/admin/keys/export", null, exporter)).keys[0].key, license);
+  assert.equal((await query("SELECT item_count FROM admin_audit")).item_count, 1);
+  await db.prepare("UPDATE licenses SET key=?").bind(license).run();
+  assert.equal((await call("/api/v1/admin/keys/migrate", {}, admin)).migrated, 1);
+  assert.equal((await call("/api/v1/admin/keys/migrate", {}, admin)).migrated, 0);
+  await call("/api/v1/activate", { key: license, device_id: "first" });
+  await call("/api/v1/status", { key: "bad" }, {}, 403);
+  const ns = "a".repeat(32);
+  const secret = randomBytes(20).toString("hex");
+  const { code } = await call("/api/v1/pair", { ns, payload: secret },
+    { "X-OT-Secret": secret, "X-OT-License": license });
+  const pair = await query("SELECT * FROM pairs");
+  assert.notEqual(pair.code, code);
+  assert.ok(!pair.payload.includes(secret));
+  assert.equal((await call("/api/v1/claim", { code })).payload, secret);
+  await call("/api/v1/claim", { code }, {}, 404);
+
+  const account = async email => {
+    const body = { email, password: "temporary-passphrase" };
+    await call("/api/v1/admin/users", body, admin);
+    const login = await call("/api/v1/auth/login", body);
+    const auth = { Authorization: `Bearer ${login.token}` };
+    token = (await call("/api/v1/iap/account", null, auth)).account_token;
+    return auth;
+  };
+  const auth = await account("a@example.org");
+  const tx = { signedTransaction: "verified-by-mock" };
+  await call("/api/v1/iap/verify", tx, auth, 503);
+  assert.equal((await query("SELECT COUNT(*) n FROM mint_queue")).n, 0);
+  redirect = false;
+  await call("/api/v1/iap/verify", tx, auth);
+  assert.equal((await call("/api/v1/iap/verify", tx, auth)).duplicate, true);
+  const second = await account("b@example.org");
+  await call("/api/v1/iap/verify", tx, auth, 403);
+  await call("/api/v1/iap/verify", tx, second, 409);
+
+  // ---- Creem checkout channel ----
+  await call("/api/v1/iap/checkout", {}, {}, 401);
+  const { checkout_url } = await call("/api/v1/iap/checkout", {}, second);
+  assert.equal(checkout_url, "https://checkout.creem.io/ch_test");
+  assert.equal(creemRequest.request_id, token);
+  assert.equal(creemRequest.product_id, "prod_test");
+  assert.equal(creemRequest.metadata.account_id, "local:b@example.org");
+  // Account already holding a live license cannot check out again.
+  await call("/api/v1/iap/checkout", {}, repeat, 409);
+  const done = await mf.dispatchFetch("https://worker.test/api/v1/iap/done");
+  assert.equal(done.status, 200);
+  assert.match(await done.text(), /Payment complete/);
+
+  // checkout.completed webhook: signed raw-body HMAC, idempotent.
+  const event = { id: "evt_1", eventType: "checkout.completed", object: {
+    id: "ch_test", object: "checkout", request_id: token, status: "completed",
+    product: { id: "prod_test" }, order: { id: "ord_1", status: "paid" },
+    metadata: { account_id: "local:b@example.org" }
+  } };
+  const signEvent = body => createHmac("sha256", bindings.CREEM_WEBHOOK_SECRET)
+    .update(JSON.stringify(body)).digest("hex");
+  const headers = { "creem-signature": signEvent(event) };
+  await call("/api/v1/webhook/creem", event, {}, 403);
+  await call("/api/v1/webhook/creem", { ...event, changed: true }, headers, 403);
+  await call("/api/v1/webhook/creem", event, { "creem-signature": signEvent({ other: 1 }) }, 403);
+  await call("/api/v1/webhook/creem", event, headers);
+  assert.equal((await call("/api/v1/webhook/creem", event, headers)).duplicate, true);
+  assert.equal((await query("SELECT provider FROM purchases WHERE transaction_id='ord_1'")).provider, "creem");
+  // refund.created on an unknown token is ignored; on ours it revokes.
+  const refund = id => ({ id: "ref_1", eventType: "refund.created", object: {
+    id: "ref_1", checkout: { request_id: id } } });
+  const unknown = refund("0".repeat(36));
+  assert.equal((await call("/api/v1/webhook/creem", unknown,
+    { "creem-signature": signEvent(unknown) })).ignored, true);
+  const ours = refund(token);
+  assert.equal((await call("/api/v1/webhook/creem", ours,
+    { "creem-signature": signEvent(ours) })).revoked, false); // mint still pending → no license yet
+  assert.equal((await query("SELECT COUNT(*) n FROM mint_queue")).n, 2);
+  for (let i = 0; i < 6; ++i)
+    await call("/api/v1/auth/login", { email: "c@example.org", password: "invalid" }, {}, i < 5 ? 401 : 429);
+  for (let i = 0; i < 23; ++i)
+    await call("/api/v1/auth/login", {}, {}, i < 22 ? 400 : 429);
+  await mf.setOptions(convertV4MiniflareOptions({
+    modules: true, script: script.outputFiles[0].text,
+    compatibilityDate: "2025-01-01", bindings: { ...bindings, DISABLE_PUBLIC_ADMIN: "1" }
+  }));
+  await call("/api/v1/admin/users", null, admin, 404);
+  await call("/api/v1/admin/keys/export", null, exporter, 404);
+  await call("/api/v1/admin/bind", {}, admin, 404);
+});

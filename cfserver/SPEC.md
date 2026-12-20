@@ -6,7 +6,7 @@ identity. Any HTTPS service implementing this spec can act as a sync backend
 (Cloudflare Worker reference implementation in `src/`; standalone/LAN
 implementations may follow).
 
-All endpoints are under `https://<host>/v1/...`. All bodies are JSON.
+All endpoints are under `https://<host>/api/v1/...`. All bodies are JSON.
 Errors: `{"error": "<code>"}` with appropriate HTTP status.
 
 ---
@@ -82,7 +82,7 @@ no plaintext keys.
 
 ## 2. Endpoints
 
-### `GET /v1/{ns}/manifest`
+### `GET /api/v1/{ns}/manifest`
 
 Returns the version index object.
 
@@ -99,7 +99,7 @@ Returns the version index object.
 
 `404 not_found` if the space has no manifest.
 
-### `PUT /v1/{ns}/manifest`
+### `PUT /api/v1/{ns}/manifest`
 
 Writes the manifest with **optimistic concurrency**.
 
@@ -113,7 +113,7 @@ X-OT-Expected: none    only allowed if no manifest exists (first write)
   re-pull, re-merge, retry once
 - Body ≤ 64 KB; `version` must be a non-negative integer
 
-### `GET /v1/{ns}/obj/{name}` / `PUT /v1/{ns}/obj/{name}`
+### `GET /api/v1/{ns}/obj/{name}` / `PUT /api/v1/{ns}/obj/{name}`
 
 Read/write an object. `name ∈ {devices, settings, keys}`.
 
@@ -124,7 +124,7 @@ Read/write an object. `name ∈ {devices, settings, keys}`.
 Readers therefore always see either a complete old state or a complete new
 state.
 
-### `POST /v1/pair`
+### `POST /api/v1/pair`
 
 Creates a one-time pairing code. Requires `X-OT-Secret` for `{ns}`.
 
@@ -133,10 +133,12 @@ Request:  { "ns": "<32-hex>", "payload": "<client-defined string, ≤8KB>" }
 Response: { "code": "K7F2-9QX3", "expires_in": 600 }
 ```
 
-The `payload` is opaque to the server. Clients SHOULD put
-`{ns, secret, founder_fp, inviter_pubkey}` inside (see §4).
+The Worker receives `{ns, secret, founder_fp, inviter_pubkey}` in the
+client-defined payload over HTTPS. D1 stores only a keyed code digest and
+an AES-GCM envelope authenticated against that digest and the expiry.
+This protects a D1 snapshot, not a compromised Worker. See AUTH.md for setup.
 
-### `POST /v1/claim`
+### `POST /api/v1/claim`
 
 Exchanges a pairing code for its payload. Unauthenticated (the code is the
 credential); rate-limited per IP (20/min).
@@ -150,7 +152,7 @@ Errors:   404 invalid_code  |  429 rate_limited
 Claim is atomic: a live record can be claimed exactly once; expired records
 are rejected.
 
-### `POST /v1/rotate` — reserved (v2)
+### `POST /api/v1/rotate` — reserved (v2)
 
 Secret rotation for member removal. Not implemented in v1.
 
@@ -169,7 +171,7 @@ Secret rotation for member removal. Not implemented in v1.
 
 The very first write of a new space MUST carry `X-OT-License` (§1.1).
 Clients should send the header on step 3/4 of the first push and on
-`POST /v1/pair` until the space exists; servers ignore it afterwards.
+`POST /api/v1/pair` until the space exists; servers ignore it afterwards.
 
 ### Pull
 
