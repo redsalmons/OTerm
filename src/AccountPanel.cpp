@@ -17,9 +17,6 @@
 #include <thread>
 #include <utility>
 
-#ifndef OTERM_GITHUB_CLIENT_ID
-#define OTERM_GITHUB_CLIENT_ID ""
-#endif
 #ifndef OTERM_APPLE_PRODUCT_ID
 #define OTERM_APPLE_PRODUCT_ID ""
 #endif
@@ -28,7 +25,6 @@ namespace {
 using json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 using Response = SyncHttpClient::Response;
-const std::string clientId = OTERM_GITHUB_CLIENT_ID;
 const std::string vaultKey = std::string("account:") + kAccountOrigin;
 std::string session, accountLid;
 
@@ -37,7 +33,6 @@ wxString tr(const char* text) { return TranslationHelper::Tr(text); }
 class AccountPanel final : public wxPanel {
     wxTimer timer{this};
     wxStaticText* status;
-    wxTextCtrl* code;
     wxButton *github, *apple, *purchase, *refresh, *logout, *cancel;
     std::future<Response> pending;
     std::function<void(const json&)> success;
@@ -45,10 +40,9 @@ class AccountPanel final : public wxPanel {
     std::future<IapResult> iapPending;
     std::function<void(const IapResult&)> iapDone;
 #endif
-    std::string deviceCode;
-    std::string appleState;
+    std::string webState;
+    const char* webPollPath = "";
     Clock::time_point deadline;
-    int interval = 5;
     bool appleEnabled = false;
     bool iapEnabled = false;
     bool isPro = false;
@@ -59,13 +53,12 @@ class AccountPanel final : public wxPanel {
         status->Wrap(380);
         bool login = session.empty() && !busy;
         github->Show(login);
-        github->Enable(*kAccountOrigin && !clientId.empty());
+        github->Enable(*kAccountOrigin);
         apple->Show(login && appleEnabled);
         purchase->Show(!session.empty() && !busy && !isPro && iapEnabled);
         refresh->Show(!session.empty() && !busy);
         logout->Show(!session.empty() && !busy);
         cancel->Show(busy && session.empty());
-        code->Show(busy && !deviceCode.empty());
         Layout();
     }
 
@@ -73,9 +66,7 @@ class AccountPanel final : public wxPanel {
         timer.Stop();
         pending = {};
         success = {};
-        deviceCode.clear();
-        appleState.clear();
-        code->Clear();
+        webState.clear();
         ShowState(message);
     }
 
@@ -121,25 +112,14 @@ class AccountPanel final : public wxPanel {
         }
     }
 
-    void StartGithub() {
-        ShowState(tr("Connecting to GitHub..."), true);
-        Request("/login/device/code", "client_id=" + clientId + "&scope=user%3Aemail",
-            [this](const json& data) {
-                deviceCode = data.at("device_code").get<std::string>();
-                interval = data.value("interval", 5);
-                deadline = Clock::now() + std::chrono::seconds(data.at("expires_in").get<int>());
-                code->SetValue(wxString::FromUTF8(data.at("user_code").get<std::string>()));
-                ShowState(tr("Enter this code at github.com/login/device"), true);
-                code->SelectAll();
-                wxLaunchDefaultBrowser("https://github.com/login/device");
-                timer.StartOnce(interval * 1000);
-            });
-    }
-
-    void StartAppleWeb() {
-        ShowState(tr("Connecting to Apple..."), true);
-        Request("/api/v1/auth/apple/start", "{}", [this](const json& data) {
-            appleState = data.at("state").get<std::string>();
+    // Web OAuth — same UX for GitHub and Apple: open the provider's
+    // authorize URL in the browser, the server callback provisions the
+    // session, and we poll it out.
+    void StartWebLogin(const char* startPath, const char* pollPath) {
+        ShowState(tr("Connecting..."), true);
+        Request(startPath, "{}", [this, pollPath](const json& data) {
+            webState = data.at("state").get<std::string>();
+            webPollPath = pollPath;
             deadline = Clock::now() + std::chrono::seconds(600);
             wxLaunchDefaultBrowser(wxString::FromUTF8(data.at("url").get<std::string>()));
             ShowState(tr("Complete sign-in in your browser."), true);
@@ -147,9 +127,9 @@ class AccountPanel final : public wxPanel {
         });
     }
 
-    void PollAppleWeb() {
-        if (Clock::now() >= deadline) return Idle(tr("Apple sign-in expired."));
-        Request("/api/v1/auth/apple/poll?state=" + appleState, "", [this](const json& data) {
+    void PollWeb() {
+        if (Clock::now() >= deadline) return Idle(tr("Sign-in expired."));
+        Request(std::string(webPollPath) + "?state=" + webState, "", [this](const json& data) {
             if (data.value("pending", false)) { timer.StartOnce(2000); return; }
             auto token = data.at("token").get<std::string>();
             if (token.size() != 64 || token.find_first_not_of("0123456789abcdef") != std::string::npos)
@@ -160,23 +140,10 @@ class AccountPanel final : public wxPanel {
     }
 
     void Poll() {
-        if (!appleState.empty()) return PollAppleWeb();
-        if (deviceCode.empty()) return;
-        if (Clock::now() >= deadline) return Idle(tr("GitHub code expired."));
-        Request("/login/oauth/access_token", "client_id=" + clientId + "&device_code=" + deviceCode +
-                "&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
-            [this](const json& data) {
-                auto error = data.value("error", "");
-                if (error == "slow_down") interval += 5;
-                if (error == "authorization_pending" || error == "slow_down")
-                    timer.StartOnce(interval * 1000);
-                else if (!error.empty()) Idle(tr("GitHub authorization denied or expired."));
-                else Exchange("github", data.at("access_token").get<std::string>());
-            });
+        if (!webState.empty()) return PollWeb();
     }
 
     void Exchange(const std::string& provider, const std::string& credential) {
-        deviceCode.clear();
         ShowState(tr("Signing in..."), true);
         Request("/api/v1/auth/oauth", json{{"provider", provider}, {"credential", credential}}.dump(),
             [this](const json& data) {
@@ -285,18 +252,18 @@ public:
         auto layout = new wxBoxSizer(wxVERTICAL);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(380, 54));
         layout->Add(status, 0, wxALL | wxALIGN_CENTER, 12);
-        code = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition, wxSize(240, -1),
-                              wxTE_READONLY | wxTE_CENTER);
-        layout->Add(code, 0, wxALIGN_CENTER | wxBOTTOM, 10);
         auto button = [&](const char* label, auto action) {
             auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
             layout->Add(b, 0, wxALIGN_CENTER | wxBOTTOM, 8);
             return b;
         };
-        github = button("Sign in with GitHub", [this] { StartGithub(); });
+        github = button("Sign in with GitHub",
+            [this] { StartWebLogin("/api/v1/auth/github/start", "/api/v1/auth/github/poll"); });
         apple = button("Sign in with Apple", [this] {
 #ifdef __APPLE__
+            if (!CanSignInWithApple())
+                return StartWebLogin("/api/v1/auth/apple/start", "/api/v1/auth/apple/poll");
             ShowState(tr("Signing in..."), true);
             SignInWithApple(GetHandle(), [panel = wxWeakRef<AccountPanel>(this)](std::string token) {
                 if (!panel) return;
@@ -305,14 +272,10 @@ public:
             });
             cancel->Hide();
 #else
-            StartAppleWeb();
+            StartWebLogin("/api/v1/auth/apple/start", "/api/v1/auth/apple/poll");
 #endif
         });
-#ifdef __APPLE__
-        appleEnabled = *kAccountOrigin && CanSignInWithApple();
-#else
         appleEnabled = *kAccountOrigin;
-#endif
         purchase = button("Upgrade to Pro", [this] { Buy(); });
 #ifdef OTERM_APPLE_IAP
         iapEnabled = *kAccountOrigin && *OTERM_APPLE_PRODUCT_ID;
@@ -328,8 +291,8 @@ public:
             if (e.IsShown() && !loaded && *kAccountOrigin) Load();
             e.Skip();
         });
-        ShowState(!*kAccountOrigin ? tr("Account service not configured.") :
-                  clientId.empty() ? tr("GitHub sign-in not configured.") : tr("Sign in to OTerm"));
+        ShowState(!*kAccountOrigin ? tr("Account service not configured.")
+                                  : tr("Sign in to OTerm"));
     }
 };
 }

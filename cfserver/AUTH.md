@@ -92,9 +92,9 @@ email. Email is optional contact metadata only.
   verifies the RS256 signature, `iss`, `aud` (= `APPLE_CLIENT_ID` var)
   and `exp`. Apple sends `email` only on the first authorization (a
   privaterelay address counts); it is stored when present.
-- `github`: `credential` is an access token from GitHub Device Flow.
-  The Worker fetches `/user` and `/user/emails` from GitHub and keeps
-  the primary address when verified.
+- `github`: `credential` is an access token. The Worker fetches `/user`
+  and `/user/emails` from GitHub and keeps the primary address when
+  verified.
 
 Apply `schema.sql` before deployment. `oauth_identities` records the
 login source — provider + Apple `sub` / GitHub numeric ID → account_id.
@@ -186,6 +186,13 @@ mac; also covers 3.1.3(b) cross-platform unlocking):
    Vars: `APPLE_WEB_CLIENT_ID` (Services ID), `APPLE_TEAM_ID`,
    `APPLE_KEY_ID`; secret `APPLE_WEB_KEY` (.p8). States live 10 minutes
    in `web_auth`, single-use.
+4. GitHub sign-in uses the same web flow on all platforms:
+   `POST /api/v1/auth/github/start` → browser at github.com →
+   `GET /api/v1/auth/github/callback` (server exchanges the code with
+   `GITHUB_CLIENT_SECRET`) → `GET /api/v1/auth/github/poll?state=`.
+   Var: `GITHUB_CLIENT_ID` (OAuth App client id); secret
+   `GITHUB_CLIENT_SECRET`. The callback URL must be registered on the
+   OAuth App.
 
 **Rules keeping this compliant**: MAS build must offer the same
 content via IAP (it does — channel A) for outside-purchase unlock to be

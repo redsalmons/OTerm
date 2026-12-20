@@ -491,17 +491,14 @@ msgstr "使用 GitHub 登录"
 msgid "Sign in with Apple"
 msgstr "使用 Apple 登录"
 
-msgid "Connecting to GitHub..."
-msgstr "正在连接 GitHub…"
+msgid "Connecting..."
+msgstr "正在连接…"
 
-msgid "Enter this code at github.com/login/device"
-msgstr "请在 github.com/login/device 输入以下验证码"
+msgid "Complete sign-in in your browser."
+msgstr "请在浏览器中完成登录。"
 
-msgid "GitHub code expired."
-msgstr "GitHub 验证码已过期。"
-
-msgid "GitHub authorization denied or expired."
-msgstr "GitHub 授权被拒绝或已过期。"
+msgid "Sign-in expired."
+msgstr "登录已过期。"
 
 msgid "Signing in..."
 msgstr "正在登录…"
@@ -538,6 +535,3 @@ msgstr "无法保存登录凭据。"
 
 msgid "Account service not configured."
 msgstr "尚未配置账号服务。"
-
-msgid "GitHub sign-in not configured."
-msgstr "尚未配置 GitHub 登录。"

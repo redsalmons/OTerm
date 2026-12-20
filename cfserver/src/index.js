@@ -12,7 +12,7 @@
 
 import { limited, now as epoch, pairId, seal, sha256Hex, unseal } from "./security.js";
 import { hexToBytes, parseLicenseKey, readLicensePayload } from "./license.js";
-import { appleCallback, applePoll, appleStart, deactivate, devices, issueSession, logout, me, oauth } from "./accounts.js";
+import { appleCallback, applePoll, appleStart, deactivate, devices, githubCallback, githubPoll, githubStart, issueSession, logout, me, oauth } from "./accounts.js";
 import { purchase, purchaseAccount, iapDone } from "./purchase.js";
 import { drainMintQueue } from "./mint.js";
 
@@ -481,6 +481,8 @@ export default {
 
       if (method === "GET") {
         if (path === "/auth/apple/poll") return await applePoll(env, request);
+        if (path === "/auth/github/poll") return await githubPoll(env, request);
+        if (path === "/auth/github/callback") return await githubCallback(env, request);
         if (path === "/iap/done") return iapDone();
         if (path === "/iap/account")
           return await purchaseAccount(env, await session(env, request));
@@ -493,6 +495,7 @@ export default {
         if (path === "/auth/oauth") return await oauth(env, request);
         if (path === "/auth/apple/start") return await appleStart(env, request);
         if (path === "/auth/apple/callback") return await appleCallback(env, request);
+        if (path === "/auth/github/start") return await githubStart(env, request);
         if (path === "/auth/logout") return await logout(env, request);
         if (path === "/me/deactivate")
           return await deactivate(env, request, await session(env, request));

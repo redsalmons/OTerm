@@ -228,11 +228,11 @@ export async function appleCallback(env, request) {
   return done("Signed in / 登录成功");
 }
 
-/** GET /api/v1/auth/apple/poll?state= → {token,expires_at} once the
+/** Shared poll for the web OAuth flows. {token,expires_at} once the
  *  callback delivered a session; {pending:true} otherwise. Single-use. */
-export async function applePoll(env, request) {
+async function webPoll(env, request, bucket) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  if (await limited(env, `apple-poll:${ip}`, 60, 300)) return error("rate_limited", 429);
+  if (await limited(env, `${bucket}:${ip}`, 60, 300)) return error("rate_limited", 429);
   const state = new URL(request.url).searchParams.get("state");
   if (!/^[a-f0-9]{64}$/.test(state || "")) return error("bad_request", 400);
   const row = await env.DB.prepare(
@@ -246,6 +246,77 @@ export async function applePoll(env, request) {
     .bind(await sha256Hex(row.token)).first();
   return reply({ token: row.token, expires_at: account.expires_at });
 }
+
+/** GET /api/v1/auth/apple/poll?state= */
+export const applePoll = (env, request) => webPoll(env, request, "apple-poll");
+
+// ---------- Sign in with GitHub — web flow (all platforms) ----------
+// Same shape as the Apple web flow: client opens the authorize URL, the
+// browser lands on our callback which exchanges the code server-side
+// (client_secret stays here), and the client polls for its session.
+
+const GITHUB_WEB_CALLBACK = "https://oterm-home.freedomsalmon.com/api/v1/auth/github/callback";
+
+const githubWebReady = env => !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
+
+const donePage = msg => new Response(
+  `<!doctype html><meta charset="utf-8"><title>OTerm</title>
+   <body style="font-family:system-ui;text-align:center;margin-top:20vh"><h1>${msg}</h1>
+   <p>You can close this page and return to OTerm.<br>可以关闭本页，回到 OTerm 客户端。</p>`,
+  { headers: { "Content-Type": "text/html; charset=utf-8" } });
+
+/** POST /api/v1/auth/github/start → {url, state} */
+export async function githubStart(env, request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (await limited(env, `github-web:${ip}`, 20, 300)) return error("rate_limited", 429);
+  if (!githubWebReady(env)) return error("oauth_disabled", 503);
+  const state = randomToken();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM web_auth WHERE created_at<?").bind(now() - WEB_AUTH_TTL),
+    env.DB.prepare("INSERT INTO web_auth(state,token,created_at) VALUES (?,NULL,?)")
+      .bind(state, now())
+  ]);
+  const url = "https://github.com/login/oauth/authorize" +
+    `?client_id=${env.GITHUB_CLIENT_ID}` +
+    `&redirect_uri=${encodeURIComponent(GITHUB_WEB_CALLBACK)}` +
+    `&scope=user%3Aemail&state=${state}`;
+  return reply({ url, state });
+}
+
+/** GET|POST /api/v1/auth/github/callback — GitHub redirects here with
+ *  ?code&state. Exchange the code server-side, then hand the session
+ *  out through the poll endpoint. */
+export async function githubCallback(env, request) {
+  if (!githubWebReady(env)) return donePage("Sign-in unavailable / 登录不可用");
+  const params = new URL(request.url).searchParams;
+  const state = params.get("state"), code = params.get("code");
+  const pending = state && await env.DB.prepare(
+    "SELECT state FROM web_auth WHERE state=? AND created_at>?")
+    .bind(state, now() - WEB_AUTH_TTL).first();
+  if (!pending || !code || code.length > 8192)
+    return donePage("Sign-in failed / 登录失败");
+  const result = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST", redirect: "manual",
+    headers: { "Content-Type": "application/x-www-form-urlencoded",
+               Accept: "application/json" },
+    body: new URLSearchParams({
+      client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET,
+      code })
+  }).catch(() => null);
+  const data = result?.ok && await result.json().catch(() => null);
+  if (typeof data?.access_token !== "string")
+    return donePage("Sign-in failed / 登录失败");
+  const verified = await githubVerify(data.access_token);
+  if (verified.error) return donePage("Sign-in failed / 登录失败");
+  const accountId = await provisionAccount(env, "github", verified.subject, verified.email);
+  const session = await issueSession(env, accountId);
+  await env.DB.prepare("UPDATE web_auth SET token=? WHERE state=?")
+    .bind(session.token, state).run();
+  return donePage("Signed in / 登录成功");
+}
+
+/** GET /api/v1/auth/github/poll?state= */
+export const githubPoll = (env, request) => webPoll(env, request, "github-poll");
 
 // ---------- account self-service ----------
 

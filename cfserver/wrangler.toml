@@ -30,6 +30,9 @@ LICENSE_PUBKEY = "e40ef72ecc5bf6afd2feadfdd54e47c23849bc651784d9135967f0c530512d
 # APPLE_WEB_CLIENT_ID = "com.oceanterm.signin"
 # APPLE_TEAM_ID = "..."
 # APPLE_KEY_ID = "..."
+# Sign in with GitHub — web flow (OAuth App). Secret GITHUB_CLIENT_SECRET
+# is set via wrangler secret.
+# GITHUB_CLIENT_ID = "..."
 
 # Cleanup + mint-queue retries (purchases mint inline; this catches failures)
 [triggers]
