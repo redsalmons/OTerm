@@ -268,8 +268,8 @@ public:
         line("• Do not share your account — its data syncs across devices.");
         line("• The license follows your account — Pro activates on sign-in.");
         line("• Refunds revoke the license — Free keeps working.");
-        status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(520, 54));
-        layout->Add(status, 0, wxALL | wxALIGN_CENTER, 12);
+        status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(520, -1));
+        layout->Add(status, 0, wxALL | wxALIGN_CENTER, 8);
         auto button = [&](const char* label, auto action) {
             auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
