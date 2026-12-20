@@ -179,7 +179,7 @@ class AccountPanel final : public wxPanel {
                 email += "\n" + tr("OTerm Pro is active on this account.");
             } else {
                 ClearAccountLicense();
-                email += "  /  Free";
+                email += "  /  " + tr("Free");
             }
 #if defined(__APPLE__) || defined(_WIN32)
             auto stored = session + ":" + accountLid;
@@ -250,21 +250,21 @@ public:
         auto layout = new wxBoxSizer(wxVERTICAL);
         auto title = new wxStaticText(this, wxID_ANY,
             tr("OTerm Pro · one-time purchase · bound to your account"),
-            wxDefaultPosition, wxSize(380, -1));
-        title->SetFont(title->GetFont().Bold());
+            wxDefaultPosition, wxSize(380, -1), wxALIGN_CENTER_HORIZONTAL);
+        title->SetFont(title->GetFont().Scaled(1.1).Bold());
         title->Wrap(380);
         layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
         auto pitch = new wxStaticText(this, wxID_ANY,
-            tr("• End-to-end encrypted cloud sync — connections & settings\n"
+            tr("• End-to-end encrypted cloud sync — connections and settings\n"
                "• Works on every device you sign in: macOS, Windows, Linux"),
-            wxDefaultPosition, wxSize(380, -1));
+            wxDefaultPosition, wxSize(380, -1), wxALIGN_CENTER_HORIZONTAL);
         pitch->Wrap(380);
         layout->Add(pitch, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 4);
         auto notice = new wxStaticText(this, wxID_ANY,
             tr("Sign in with GitHub or Apple — OTerm never sees your password.\n"
                "Do not share your account — data syncs across all devices on it.\n"
                "The license follows your account; refunds revoke it."),
-            wxDefaultPosition, wxSize(380, -1));
+            wxDefaultPosition, wxSize(380, -1), wxALIGN_CENTER_HORIZONTAL);
         notice->Wrap(380);
         layout->Add(notice, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxALIGN_CENTER, 10);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(380, 54));

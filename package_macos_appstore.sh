@@ -105,11 +105,15 @@ install_name_tool -rpath "@executable_path/../Resources" \
 xattr -rc "$APP"
 
 # Sign nested code first. Dylibs have no independent sandbox entitlements.
+# Sandbox test apps are local-only, so Apple's timestamp server is optional
+# there; store submissions keep it (required for notarization review).
+TS=(--timestamp)
+[ "$MODE" = sandbox ] && TS=(--timestamp=none)
 for library in "$APP"/Contents/Frameworks/*.dylib; do
-    codesign --force --sign "$SIGN_ID" --options runtime --timestamp "$library"
+    codesign --force --sign "$SIGN_ID" --options runtime "${TS[@]}" "$library"
 done
 codesign --force --sign "$SIGN_ID" --identifier "$BUNDLE_ID" --options runtime \
-    --timestamp --entitlements "$ENTITLEMENTS" "$APP"
+    "${TS[@]}" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 codesign --display --entitlements - "$APP"
 

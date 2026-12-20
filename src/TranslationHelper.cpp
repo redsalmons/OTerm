@@ -71,6 +71,24 @@ void TranslationHelper::Load(const wxString& language) {
     if (resolved != "en") LoadPOFile(prefix + resolved + ".po");
 }
 
+// PO escape sequences (\n \t \" \\) inside quoted strings must be decoded;
+// otherwise msgids containing them never match their C-string literals.
+static wxString UnescapePO(const wxString& s) {
+    wxString out;
+    out.reserve(s.length());
+    for (size_t i = 0; i < s.length(); ++i) {
+        if (s[i] == '\\' && i + 1 < s.length()) {
+            const int c = s[++i].GetValue();
+            const int e = c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' :
+                          c == '"' || c == '\\' ? c : 0;
+            out += e ? wxUniChar(e) : s[i];
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
 void TranslationHelper::LoadPOFile(const wxString& poFilePath) {
     wxCSConv conv(wxT("UTF-8"));
     wxTextFile file(poFilePath);
@@ -105,6 +123,7 @@ void TranslationHelper::LoadPOFile(const wxString& poFilePath) {
             if (currentMsgid.EndsWith("\"")) {
                 currentMsgid = currentMsgid.Left(currentMsgid.Length() - 1);
             }
+            currentMsgid = UnescapePO(currentMsgid);
             currentMsgstr.Clear();
             inMsgid = true;
             inMsgstr = false;
@@ -117,10 +136,11 @@ void TranslationHelper::LoadPOFile(const wxString& poFilePath) {
             if (currentMsgstr.EndsWith("\"")) {
                 currentMsgstr = currentMsgstr.Left(currentMsgstr.Length() - 1);
             }
+            currentMsgstr = UnescapePO(currentMsgstr);
             inMsgid = false;
             inMsgstr = true;
         } else if (line.StartsWith("\"") && line.EndsWith("\"")) {
-            wxString content = line.Mid(1, line.Length() - 2);
+            wxString content = UnescapePO(line.Mid(1, line.Length() - 2));
             if (inMsgid) {
                 currentMsgid += content;
             } else if (inMsgstr) {

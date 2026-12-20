@@ -419,6 +419,12 @@ msgstr "云同步是 Pro 功能，请在“账户”页升级解锁。"
 msgid "upgradeToPro"
 msgstr "升级到 Pro"
 
+msgid "Upgrade to Pro"
+msgstr "升级到 Pro"
+
+msgid "Free"
+msgstr "免费版"
+
 msgid "syncLeave"
 msgstr "退出空间"
 
@@ -485,7 +491,7 @@ msgstr "账号"
 msgid "OTerm Pro · one-time purchase · bound to your account"
 msgstr "OTerm Pro · 一次性买断 · 绑定账号"
 
-msgid "• End-to-end encrypted cloud sync — connections & settings\n• Works on every device you sign in: macOS, Windows, Linux"
+msgid "• End-to-end encrypted cloud sync — connections and settings\n• Works on every device you sign in: macOS, Windows, Linux"
 msgstr "• 端到端加密云同步 —— 连接与配置\n• 任意登录设备通用：macOS、Windows、Linux"
 
 msgid "Sign in with GitHub or Apple — OTerm never sees your password.\nDo not share your account — data syncs across all devices on it.\nThe license follows your account; refunds revoke it."
