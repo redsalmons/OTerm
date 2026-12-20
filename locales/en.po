@@ -413,6 +413,9 @@ msgstr "Generate pairing code"
 msgid "syncNow"
 msgstr "Sync now"
 
+msgid "syncProRequired"
+msgstr "Cloud sync is a Pro feature. Upgrade in the Account tab."
+
 msgid "syncLeave"
 msgstr "Leave space"
 

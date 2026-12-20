@@ -146,6 +146,11 @@ bool SyncEngine::CreateSpace(const std::string& serverUrl, std::string& errOut) 
 
 bool SyncEngine::JoinSpace(const std::string& serverUrl,
                            const std::string& code, std::string& errOut) {
+    // Same Pro gate as CreateSpace: member writes are license-signed too.
+    if (!License::Instance().Pro()) {
+        errOut = "pro license required";
+        return false;
+    }
     auto& st = SyncState::Instance();
     st.Load();
     if (!st.EnsureIdentity()) {

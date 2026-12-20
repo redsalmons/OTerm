@@ -394,6 +394,9 @@ msgstr "Generate pairing code"
 msgid "syncNow"
 msgstr "Sync now"
 
+msgid "syncProRequired"
+msgstr "クラウド同期は Pro 機能です。「アカウント」タブでアップグレードしてください。"
+
 msgid "syncLeave"
 msgstr "Leave space"
 

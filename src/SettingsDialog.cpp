@@ -239,18 +239,22 @@ wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
     sizer->Add(optSizer, 0, wxEXPAND | wxLEFT | wxRIGHT, 5);
 
     // Join section — visible only before joining a space
+    auto showSyncError = [this](const std::string& err) {
+        wxMessageBox(err == "pro license required"
+                         ? TranslationHelper::Tr("syncProRequired")
+                         : wxString::FromUTF8(err.c_str()),
+                     TranslationHelper::Tr("error"),
+                     wxOK | wxICON_ERROR, this);
+    };
+
     m_syncJoinSizer = new wxBoxSizer(wxVERTICAL);
     wxButton* createBtn = new wxButton(m_syncPanel, wxID_ANY,
                                        TranslationHelper::Tr("syncCreateSpace"));
-    createBtn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    createBtn->Bind(wxEVT_BUTTON, [this, showSyncError](wxCommandEvent&) {
         wxBusyCursor busy;
         std::string err;
         std::string server = m_syncServerText->GetValue().ToStdString(wxConvUTF8);
-        if (!SyncEngine::Instance().CreateSpace(server, err)) {
-            wxMessageBox(wxString::FromUTF8(err.c_str()),
-                         TranslationHelper::Tr("error"),
-                         wxOK | wxICON_ERROR, this);
-        }
+        if (!SyncEngine::Instance().CreateSpace(server, err)) showSyncError(err);
         UpdateSyncPanel();
     });
     m_syncJoinSizer->Add(createBtn, 0, wxALL, 5);
@@ -263,15 +267,13 @@ wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
     codeSizer->Add(m_syncCodeText, 1, wxEXPAND | wxALL, 5);
     wxButton* joinBtn = new wxButton(m_syncPanel, wxID_ANY,
                                      TranslationHelper::Tr("syncJoinSpace"));
-    joinBtn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    joinBtn->Bind(wxEVT_BUTTON, [this, showSyncError](wxCommandEvent&) {
         wxBusyCursor busy;
         std::string err;
         std::string server = m_syncServerText->GetValue().ToStdString(wxConvUTF8);
         std::string code = m_syncCodeText->GetValue().ToStdString(wxConvUTF8);
         if (!SyncEngine::Instance().JoinSpace(server, code, err)) {
-            wxMessageBox(wxString::FromUTF8(err.c_str()),
-                         TranslationHelper::Tr("error"),
-                         wxOK | wxICON_ERROR, this);
+            showSyncError(err);
         } else {
             m_syncEnableCheck->SetValue(true);
             SyncState::Instance().SetEnabled(true);

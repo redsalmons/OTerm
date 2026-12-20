@@ -271,8 +271,11 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/config)
     )
 endif()
 
-set(OTERM_ACCOUNT_ORIGIN "" CACHE STRING "Trusted HTTPS origin of the OTerm account Worker")
-set(OTERM_GITHUB_CLIENT_ID "" CACHE STRING "Public client ID of the GitHub device flow app")
+# Defaults point at the official account service so out-of-the-box builds
+# (Windows/Linux/macOS) carry sign-in and Pro purchase. Self-hosters override
+# both with -DOTERM_ACCOUNT_ORIGIN/-DOTERM_GITHUB_CLIENT_ID at configure time.
+set(OTERM_ACCOUNT_ORIGIN "https://oterm-home.freedomsalmon.com" CACHE STRING "Trusted HTTPS origin of the OTerm account Worker")
+set(OTERM_GITHUB_CLIENT_ID "Ov23lihOLQT4PuevZZyh" CACHE STRING "Public client ID of the GitHub device flow app")
 if(OTERM_GITHUB_CLIENT_ID)
     if(NOT OTERM_GITHUB_CLIENT_ID MATCHES "^[A-Za-z0-9._-]+$")
         message(FATAL_ERROR "Invalid GitHub client ID")

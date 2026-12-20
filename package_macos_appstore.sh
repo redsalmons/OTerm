@@ -45,6 +45,19 @@ if [ -n "${OTERM_BIN_ARM64:-}" ] && [ -n "${OTERM_BIN_X86:-}" ]; then
     for f in "$OTERM_BIN_ARM64" "$OTERM_BIN_X86"; do
         [ -f "$f" ] || { echo "ERROR: binary not found: $f" >&2; exit 1; }
     done
+elif [ "$MODE" = store ]; then
+    # App Store submissions must carry StoreKit IAP: in-app purchases for
+    # digital content are mandatory under guideline 3.1.1. Only Ninja/Xcode
+    # generators compile src/StoreKitIAP.swift, so store mode always builds
+    # dedicated Ninja dirs instead of the Makefile ones.
+    cmake -S . -B build_store_arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+    cmake -S . -B build_store_x86 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+    cmake --build build_store_arm64 -j4
+    cmake --build build_store_x86 -j4
+    OTERM_BIN_ARM64="build_store_arm64/bin/OceanTerm"
+    OTERM_BIN_X86="build_store_x86/bin/OceanTerm"
 else
     cmake -S . -B build_mac -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
@@ -53,6 +66,8 @@ else
     cmake --build build_mac -j4
     cmake --build build_x86 -j4
 fi
+# Export so universal.sh sees the override; empty falls back to its defaults.
+export OTERM_BIN_ARM64 OTERM_BIN_X86
 OTERM_BUNDLE_ONLY=1 OTERM_BUNDLE_DIR="$OUTPUT" ./package_macos_universal.sh
 
 APP="$OUTPUT/OceanTerm.app"
