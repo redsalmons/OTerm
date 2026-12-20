@@ -4,15 +4,12 @@
 #include "License.h"
 #include "LicenseIssuer.h"
 #include "TranslationHelper.h"
-#ifdef __APPLE__
-#include "AppleSignIn.h"
-#endif
 #ifdef OTERM_APPLE_IAP
 #include "IapPurchase.h"
+#include "AppleSignIn.h"
 #endif
 #include <nlohmann/json.hpp>
-#include <wx/weakref.h>
-#include <chrono>
+#include <wx/weakref.h>#include <chrono>
 #include <future>
 #include <thread>
 #include <utility>
@@ -155,6 +152,7 @@ class AccountPanel final : public wxPanel {
             });
     }
 
+
     void Profile() {
         ShowState(tr("Loading account..."), true);
         Request("/api/v1/me", "", [this](const json& data) {
@@ -261,7 +259,12 @@ public:
         github = button("Sign in with GitHub",
             [this] { StartWebLogin("/api/v1/auth/github/start", "/api/v1/auth/github/poll"); });
         apple = button("Sign in with Apple", [this] {
-#ifdef __APPLE__
+#ifdef OTERM_APPLE_IAP
+            // App Store guideline 4.8: the MAS build must offer native
+            // Sign in with Apple. It needs the applesignin entitlement
+            // backed by a provisioning profile; anything else (sandbox
+            // test builds, DMG) uses the external web flow like every
+            // other platform.
             if (!CanSignInWithApple())
                 return StartWebLogin("/api/v1/auth/apple/start", "/api/v1/auth/apple/poll");
             ShowState(tr("Signing in..."), true);
