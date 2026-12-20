@@ -491,23 +491,26 @@ msgstr "账号"
 msgid "OTerm Pro · one-time purchase · bound to your account"
 msgstr "OTerm Pro · 一次性买断 · 绑定账号"
 
-msgid "• Everything in Free, plus:"
-msgstr "• 包含免费版全部功能，另有："
+msgid "• Pro includes everything in Free."
+msgstr "• 专业版包含免费版全部功能。"
 
-msgid "• End-to-end encrypted cloud sync — connections and settings"
-msgstr "• 端到端加密云同步 —— 连接与配置"
+msgid "• End-to-end encrypted cloud sync."
+msgstr "• 端到端加密云同步。"
 
 msgid "• Works on every device you sign in: macOS, Windows, Linux"
 msgstr "• 任意登录设备通用：macOS、Windows、Linux"
 
-msgid "Sign in with GitHub or Apple — OTerm never sees your password."
-msgstr "通过 GitHub 或 Apple 登录 —— OTerm 不接触你的密码。"
+msgid "• Sign in via GitHub or Apple — OTerm never sees your credentials."
+msgstr "• 用户登录：通过 GitHub 或 Apple，OTerm 不接触你的账号和密码。"
 
-msgid "Do not share your account — data syncs across all devices on it."
-msgstr "请勿共享账号 —— 同一账号下的数据会相互同步。"
+msgid "• Do not share your account — its data syncs across devices."
+msgstr "• 请勿共享账号：同一账号下的数据会相互同步。"
 
-msgid "The license follows your account; refunds revoke it."
-msgstr "授权跟随账号；退款将吊销授权。"
+msgid "• The license follows your account — Pro activates on sign-in."
+msgstr "• 授权跟随账号：登录后会自动同步授权。"
+
+msgid "• Refunds revoke the license — Free keeps working."
+msgstr "• 退款将吊销授权：吊销后仍可使用免费版所有功能。"
 
 msgid "OTerm Pro is active on this account."
 msgstr "此账号已激活 OTerm Pro。"

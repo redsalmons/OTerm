@@ -261,12 +261,13 @@ public:
         title->SetFont(title->GetFont().Scaled(1.1).Bold());
         title->Wrap(380);
         layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
-        line("• Everything in Free, plus:", 6);
-        line("• End-to-end encrypted cloud sync — connections and settings");
+        line("• Pro includes everything in Free.", 6);
+        line("• End-to-end encrypted cloud sync.");
         line("• Works on every device you sign in: macOS, Windows, Linux");
-        line("Sign in with GitHub or Apple — OTerm never sees your password.", 10);
-        line("Do not share your account — data syncs across all devices on it.");
-        line("The license follows your account; refunds revoke it.", 0);
+        line("• Sign in via GitHub or Apple — OTerm never sees your credentials.", 10);
+        line("• Do not share your account — its data syncs across devices.");
+        line("• The license follows your account — Pro activates on sign-in.");
+        line("• Refunds revoke the license — Free keeps working.");
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(380, 54));
         layout->Add(status, 0, wxALL | wxALIGN_CENTER, 12);
         auto button = [&](const char* label, auto action) {
