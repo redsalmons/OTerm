@@ -264,7 +264,7 @@ public:
         line("• Pro includes everything in Free.", 6);
         line("• End-to-end encrypted cloud sync.");
         line("• Works on every device you sign in: macOS, Windows, Linux");
-        line("• Sign in via GitHub or Apple — OTerm never sees your credentials.", 10);
+        line("• Sign in via GitHub or Apple — OTerm never sees your credentials.", 4);
         line("• Do not share your account — its data syncs across devices.");
         line("• The license follows your account — Pro activates on sign-in.");
         line("• Refunds revoke the license — Free keeps working.");
