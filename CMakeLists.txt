@@ -300,9 +300,13 @@ if(APPLE AND CMAKE_GENERATOR MATCHES "Ninja|Xcode")
         set(CMAKE_Swift_COMPILER_TARGET "arm64-apple-macosx${CMAKE_OSX_DEPLOYMENT_TARGET}")
     endif()
     enable_language(Swift)
-    add_library(oterm_iap STATIC src/StoreKitIAP.swift)
-    target_sources(OceanTerm PRIVATE src/IapPurchase.cpp)
-    target_link_libraries(OceanTerm PRIVATE oterm_iap)
+    # Compile the Swift source into the app target itself: as a static
+    # archive its type metadata is not fully registered, and generic
+    # instantiations at runtime crash in swift_getTypeByMangledName.
+    # -parse-as-library keeps swiftc from emitting a second main.
+    target_compile_options(OceanTerm PRIVATE
+        $<$<COMPILE_LANGUAGE:Swift>:-parse-as-library>)
+    target_sources(OceanTerm PRIVATE src/IapPurchase.cpp src/StoreKitIAP.swift)
     target_compile_definitions(OceanTerm PRIVATE
         OTERM_APPLE_IAP=1 OTERM_APPLE_PRODUCT_ID="${OTERM_APPLE_PRODUCT_ID}")
 endif()
