@@ -4,7 +4,7 @@ project(OceanTerm VERSION 1.0.8 LANGUAGES C CXX)
 if(APPLE)
     enable_language(OBJCXX)
     if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-        set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0)
+        set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0)
     endif()
 
     # Prefer project-local vcpkg dependencies when present: they are built

@@ -51,18 +51,18 @@ elif [ "$MODE" = store ]; then
     # generators compile src/StoreKitIAP.swift, so store mode always builds
     # dedicated Ninja dirs instead of the Makefile ones.
     cmake -S . -B build_store_arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+        -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
     cmake -S . -B build_store_x86 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+        -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
     cmake --build build_store_arm64 -j4
     cmake --build build_store_x86 -j4
     OTERM_BIN_ARM64="build_store_arm64/bin/OceanTerm"
     OTERM_BIN_X86="build_store_x86/bin/OceanTerm"
 else
     cmake -S . -B build_mac -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+        -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
     cmake -S . -B build_x86 -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+        -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
     cmake --build build_mac -j4
     cmake --build build_x86 -j4
 fi
@@ -76,8 +76,8 @@ PLIST="$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms array" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms:0 string MacOSX" "$PLIST"
 if [ "$MODE" = sandbox ]; then
-    /usr/libexec/PlistBuddy -c "Set :CFBundleName OceanTerm Sandbox" "$PLIST"
-    /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string OceanTerm Sandbox" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName OceanTerm" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string OceanTerm" "$PLIST"
     # Managed entitlements (e.g. applesignin) need a profile even for
     # Developer-ID-signed local builds: pass a Developer ID profile for
     # the same App ID via OTERM_SANDBOX_PROFILE. Without one, AMFI kills
