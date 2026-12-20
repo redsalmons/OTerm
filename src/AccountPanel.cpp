@@ -47,7 +47,7 @@ class AccountPanel final : public wxPanel {
 
     void ShowState(const wxString& message, bool busy = false) {
         status->SetLabelText(message);
-        status->Wrap(380);
+        status->Wrap(520);
         bool login = session.empty() && !busy;
         github->Show(login);
         github->Enable(*kAccountOrigin);
@@ -251,15 +251,15 @@ public:
         // One label per line keeps each msgid a single line of text.
         auto line = [this, layout](const char* text, int top = 0) {
             auto t = new wxStaticText(this, wxID_ANY, tr(text),
-                                      wxDefaultPosition, wxSize(380, -1));
-            t->Wrap(380);
+                                      wxDefaultPosition, wxSize(520, -1));
+            t->Wrap(520);
             layout->Add(t, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, top);
         };
         auto title = new wxStaticText(this, wxID_ANY,
             tr("OTerm Pro · one-time purchase · bound to your account"),
-            wxDefaultPosition, wxSize(380, -1), wxALIGN_CENTER_HORIZONTAL);
+            wxDefaultPosition, wxSize(520, -1), wxALIGN_CENTER_HORIZONTAL);
         title->SetFont(title->GetFont().Scaled(1.1).Bold());
-        title->Wrap(380);
+        title->Wrap(520);
         layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
         line("• Pro includes everything in Free.", 6);
         line("• End-to-end encrypted cloud sync.");
@@ -268,7 +268,7 @@ public:
         line("• Do not share your account — its data syncs across devices.");
         line("• The license follows your account — Pro activates on sign-in.");
         line("• Refunds revoke the license — Free keeps working.");
-        status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(380, 54));
+        status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(520, 54));
         layout->Add(status, 0, wxALL | wxALIGN_CENTER, 12);
         auto button = [&](const char* label, auto action) {
             auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
