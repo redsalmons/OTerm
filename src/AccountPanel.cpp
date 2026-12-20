@@ -248,15 +248,21 @@ class AccountPanel final : public wxPanel {
 public:
     explicit AccountPanel(wxWindow* parent) : wxPanel(parent) {
         auto layout = new wxBoxSizer(wxVERTICAL);
+        auto title = new wxStaticText(this, wxID_ANY,
+            tr("OTerm Pro · one-time purchase · bound to your account"),
+            wxDefaultPosition, wxSize(380, -1));
+        title->SetFont(title->GetFont().Bold());
+        title->Wrap(380);
+        layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
         auto pitch = new wxStaticText(this, wxID_ANY,
-            tr("OTerm Pro · one-time purchase · bound to your account\n"
-               "• End-to-end encrypted cloud sync — connections & settings\n"
+            tr("• End-to-end encrypted cloud sync — connections & settings\n"
                "• Works on every device you sign in: macOS, Windows, Linux"),
             wxDefaultPosition, wxSize(380, -1));
         pitch->Wrap(380);
-        layout->Add(pitch, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
+        layout->Add(pitch, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 4);
         auto notice = new wxStaticText(this, wxID_ANY,
             tr("Sign in with GitHub or Apple — OTerm never sees your password.\n"
+               "Do not share your account — data syncs across all devices on it.\n"
                "The license follows your account; refunds revoke it."),
             wxDefaultPosition, wxSize(380, -1));
         notice->Wrap(380);
@@ -307,8 +313,7 @@ public:
             if (e.IsShown() && !loaded && *kAccountOrigin) Load();
             e.Skip();
         });
-        ShowState(!*kAccountOrigin ? tr("Account service not configured.")
-                                  : tr("Sign in to OTerm"));
+        ShowState(*kAccountOrigin ? "" : tr("Account service not configured."));
     }
 };
 }
