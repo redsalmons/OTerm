@@ -10,8 +10,11 @@
 // share one instance.
 class SyncCloud : public ISyncStore {
 public:
+    // license: "OT-..." key sent as X-OT-License so the server accepts the
+    // first write to a fresh space (cfserver/SPEC.md §1.1). Servers ignore
+    // it after registration, so it is sent on every request when present.
     SyncCloud(const std::string& serverUrl, const std::string& ns,
-              const std::string& secret);
+              const std::string& secret, const std::string& license = "");
 
     bool GetManifest(std::string& bodyOut) override;
     bool PutManifest(const std::string& body,
@@ -29,6 +32,7 @@ private:
     SyncHttpClient m_http;
     std::string m_ns;
     std::string m_secret;
+    std::string m_license;
     std::mutex m_mtx;
     int m_lastStatus = 0;
     std::string m_lastError;

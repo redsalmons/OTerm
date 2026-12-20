@@ -3,6 +3,8 @@
 #include "UiColors.h"
 #include "SSHManager.h"
 #include "GlobalConfig.h"
+#include "sync/SyncEngine.h"
+#include "sync/SyncState.h"
 #include <wx/filedlg.h>
 #include <wx/file.h>
 #include "PaletteChoice.h"
@@ -430,6 +432,7 @@ void ConnectionDialog::OnDelete(wxCommandEvent& event) {
                                   wxString::FromUTF8(m_devices[index].name.c_str()));
     if (wxMessageBox(msg, TranslationHelper::Tr("delete"), wxYES_NO | wxICON_QUESTION, this) == wxYES) {
         DeviceConfig::DeleteCredential(m_devices[index].id);
+        SyncState::Instance().MarkDeleted(m_devices[index].id, (long)time(nullptr));
         m_devices.erase(m_devices.begin() + index);
         SaveConfig();
         RebuildTree();

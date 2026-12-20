@@ -6,6 +6,12 @@
 #include <unordered_map>
 #include <string>
 
+#ifdef HAVE_FREETYPE
+#include "FontResolver.h"
+struct FT_FaceRec_;
+typedef FT_FaceRec_* FT_Face;
+#endif
+
 struct CharMetrics {
     float u, v;      // UV coordinates in texture atlas
     float w, h;      // Width and height in texture coordinates
@@ -57,6 +63,14 @@ private:
     std::unique_ptr<IFontRenderer> m_renderer;
     FontMetrics m_metrics{};
     std::string m_cacheKeys[4]; // "face#size#scale#style" for the process-wide glyph cache
+
+#ifdef HAVE_FREETYPE
+    bool InitFreeTypeFaces();
+    void ShutdownFreeTypeFaces();
+    FontFaceRef m_ftFaces[4];
+    FT_Face m_ftFaceHandles[4] = {};
+    bool m_ftFaceOk[4] = {};
+#endif
     
     std::unordered_map<char32_t, CharMetrics> m_charMetrics[4];
     CharMetrics m_asciiMetrics[4][128];

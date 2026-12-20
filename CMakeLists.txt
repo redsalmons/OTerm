@@ -60,7 +60,17 @@ set(SOURCES
     src/FileTransferDialog.cpp
     src/AsynchronousSFTPTask.cpp
     src/GlobalConfig.cpp
+    src/License.cpp
+    src/AccountPanel.cpp
+    src/AccountHttp.cpp
     src/TranslationHelper.cpp
+    src/CryptoUtils.cpp
+    src/sync/SyncHttpClient.cpp
+    src/sync/SyncCloud.cpp
+    src/sync/SyncManifest.cpp
+    src/sync/SyncState.cpp
+    src/sync/SyncMembers.cpp
+    src/sync/SyncEngine.cpp
     src/SettingsDialog.cpp
     src/MonospaceFontDialog.cpp
     src/TerminalTheme.cpp
@@ -127,6 +137,7 @@ if(WIN32)
         wx::html
         OpenGL::GL
         OpenSSL::Crypto
+        OpenSSL::SSL
     )
 else()
     # ---- macOS / Unix: wx-config + pkg-config ----
@@ -162,6 +173,7 @@ else()
             src/MacKeyMonitor.mm
             src/MacIMEProxy.mm
             src/MacFolderAccess.mm
+            src/AppleSignIn.mm
         )
     else()
         find_package(Freetype REQUIRED)
@@ -173,7 +185,7 @@ else()
     add_executable(OceanTerm ${SOURCES})
 
     if(APPLE)
-        set_source_files_properties(src/MacFolderAccess.mm src/font/CoreTextRenderer.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        set_source_files_properties(src/AppleSignIn.mm src/MacFolderAccess.mm src/font/CoreTextRenderer.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
         set_source_files_properties(src/MacTitleBar.mm src/MacKeyMonitor.mm src/MacIMEProxy.mm PROPERTIES COMPILE_FLAGS "-x objective-c++")
     endif()
 
@@ -182,8 +194,8 @@ else()
     )
 
     target_compile_options(OceanTerm PRIVATE
-        -Wall
-        -Wextra
+        $<$<COMPILE_LANGUAGE:CXX>:-Wall>
+        $<$<COMPILE_LANGUAGE:CXX>:-Wextra>
         ${WX_CXXFLAGS_LIST}
     )
 
@@ -193,10 +205,11 @@ else()
         PkgConfig::LIBSSH2
         OpenGL::GL
         OpenSSL::Crypto
+        OpenSSL::SSL
     )
 
     if(APPLE)
-        target_link_libraries(OceanTerm PRIVATE "-lutil")
+        target_link_libraries(OceanTerm PRIVATE "-lutil" "-lcurl")
         target_link_options(OceanTerm PRIVATE
             "SHELL:${WX_LIBS}"
             "LINKER:-framework,Foundation"
@@ -208,6 +221,7 @@ else()
             "LINKER:-framework,CoreGraphics"
             "LINKER:-framework,AppKit"
             "LINKER:-framework,Security"
+            "LINKER:-framework,AuthenticationServices"
         )
         # Re-sign with a stable identity so Keychain ACLs survive rebuilds;
         # ad-hoc signatures change every build and re-prompt for the vault.
@@ -255,6 +269,39 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/config)
         ${CMAKE_CURRENT_SOURCE_DIR}/config
         $<TARGET_FILE_DIR:OceanTerm>/config
     )
+endif()
+
+set(OTERM_ACCOUNT_ORIGIN "" CACHE STRING "Trusted HTTPS origin of the OTerm account Worker")
+set(OTERM_GITHUB_CLIENT_ID "" CACHE STRING "Public client ID of the GitHub device flow app")
+if(OTERM_GITHUB_CLIENT_ID)
+    if(NOT OTERM_GITHUB_CLIENT_ID MATCHES "^[A-Za-z0-9._-]+$")
+        message(FATAL_ERROR "Invalid GitHub client ID")
+    endif()
+    target_compile_definitions(OceanTerm PRIVATE OTERM_GITHUB_CLIENT_ID="${OTERM_GITHUB_CLIENT_ID}")
+endif()
+if(OTERM_ACCOUNT_ORIGIN)
+    if(NOT OTERM_ACCOUNT_ORIGIN MATCHES "^https://[A-Za-z0-9.-]+(:[0-9]+)?$")
+        message(FATAL_ERROR "OTERM_ACCOUNT_ORIGIN must be an HTTPS origin without a path")
+    endif()
+    target_compile_definitions(OceanTerm PRIVATE OTERM_ACCOUNT_ORIGIN="${OTERM_ACCOUNT_ORIGIN}")
+endif()
+
+# StoreKit 2 (IAP) is Swift-only; only Ninja/Xcode generators can mix it in.
+# Other generators simply build without the purchase button.
+set(OTERM_APPLE_PRODUCT_ID "com.oceanterm.pro" CACHE STRING "App Store non-consumable product ID")
+if(APPLE AND CMAKE_GENERATOR MATCHES "Ninja|Xcode")
+    # swiftc takes -target, not -arch; map the requested macOS arch onto it.
+    if(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+        set(CMAKE_Swift_COMPILER_TARGET "x86_64-apple-macosx${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    else()
+        set(CMAKE_Swift_COMPILER_TARGET "arm64-apple-macosx${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    endif()
+    enable_language(Swift)
+    add_library(oterm_iap STATIC src/StoreKitIAP.swift)
+    target_sources(OceanTerm PRIVATE src/IapPurchase.cpp)
+    target_link_libraries(OceanTerm PRIVATE oterm_iap)
+    target_compile_definitions(OceanTerm PRIVATE
+        OTERM_APPLE_IAP=1 OTERM_APPLE_PRODUCT_ID="${OTERM_APPLE_PRODUCT_ID}")
 endif()
 
 # Copy locales directory

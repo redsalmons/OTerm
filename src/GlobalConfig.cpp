@@ -1,4 +1,5 @@
 #include "GlobalConfig.h"
+#include "sync/SyncEngine.h"
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
 #ifdef _WIN32
@@ -376,6 +377,7 @@ void GlobalConfig::SaveSettings() {
     j["masterPassword"] = s_masterPassword;
 
     WriteFileAtomic(settingsPath, j.dump(4));
+    SyncEngine::Instance().MarkDirty();
 }
 
 void GlobalConfig::SetDPIScaleFactor(double scale) {

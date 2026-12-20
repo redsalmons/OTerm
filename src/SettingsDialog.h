@@ -7,6 +7,8 @@
 #include <wx/spinctrl.h>
 #include <wx/textctrl.h>
 #include <wx/stattext.h>
+#include <wx/checkbox.h>
+#include <wx/sizer.h>
 
 class SettingsDialog : public wxDialog {
 public:
@@ -20,6 +22,20 @@ private:
     wxButton* m_fontButton;
     wxStaticText* m_fontDisplayText;
     wxSpinCtrl* m_fontSizeSpin;
+
+    // Sync tab
+    wxPanel* m_syncPanel = nullptr;
+    wxStaticText* m_syncStatusText = nullptr;
+    wxCheckBox* m_syncEnableCheck = nullptr;
+    wxTextCtrl* m_syncServerText = nullptr;
+    wxTextCtrl* m_syncCodeText = nullptr;
+    wxTextCtrl* m_syncMembersText = nullptr;
+    wxSizer* m_syncJoinSizer = nullptr;
+    wxSizer* m_syncMemberSizer = nullptr;
+
+    wxPanel* CreateSyncPanel(wxWindow* parent);
+    void UpdateSyncPanel();
+    void ShowPairCode(const wxString& code);
 
     void OnOK(wxCommandEvent& event);
     void OnCancel(wxCommandEvent& event);

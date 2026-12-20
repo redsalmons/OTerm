@@ -13,6 +13,8 @@
 #include "MacFolderAccess.h"
 #endif
 #include "DeviceConfig.h"
+#include "sync/SyncEngine.h"
+#include "sync/SyncState.h"
 #include "TermGLCanvas.h"
 #include "DeviceListPanel.h"
 #include "UiColors.h"
@@ -251,6 +253,19 @@ bool MyApp::OnInit() {
             // Keep settings.json hash synchronized with the vault-stored master password
             GlobalConfig::SetMasterPassword(masterPassword);
             GlobalConfig::SaveSettings();
+        }
+
+        // Config sync: load local state and kick the background engine.
+        // Remote-merged devices surface through the existing update event.
+        SyncState::Instance().Load();
+        if (SyncState::Instance().Enabled()) {
+            SyncEngine::Instance().OnDevicesChanged = []() {
+                if (wxTheApp && wxTheApp->GetTopWindow()) {
+                    wxQueueEvent(wxTheApp->GetTopWindow(),
+                                 new wxCommandEvent(wxEVT_DEVICE_LIST_UPDATE));
+                }
+            };
+            SyncEngine::Instance().RequestSync();
         }
 
         // Initialize SSH log file early if logging is enabled
@@ -658,6 +673,8 @@ void AppWindow::OnClose(wxCloseEvent& event) {
     }
     
     SSH_LOG("All threads stopped, proceeding with close");
+    SyncEngine::Instance().Flush();
+    SyncEngine::Instance().Shutdown();
     event.Skip();
     // Ensure the whole program exits when the window's close button is
     // clicked (don't linger as a background/dock process).
@@ -894,6 +911,7 @@ void AppWindow::OnDeviceDeleteRequest(wxCommandEvent& event) {
         devices.erase(it);
         DeviceConfig::DeleteCredential(deviceIdStr);
         DeviceConfig::SaveToFile(devices);
+        SyncState::Instance().MarkDeleted(deviceIdStr, (long)time(nullptr));
         // Refresh device list by finding the DeviceListPanel
         for (size_t i = 0; i < m_notebook->GetPageCount(); ++i) {
             wxWindow* page = m_notebook->GetPage(i);

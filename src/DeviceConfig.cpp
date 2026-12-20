@@ -1,5 +1,7 @@
 #include "DeviceConfig.h"
 #include "GlobalConfig.h"
+#include "CryptoUtils.h"
+#include "sync/SyncEngine.h"
 #include "SSHManager.h"
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -8,11 +10,7 @@
 #include <vector>
 #include <algorithm>
 #include <cstdint>
-#include <openssl/evp.h>
-#include <openssl/aes.h>
-#include <openssl/rand.h>
-#include <cstring>
-#include <random>
+#include <ctime>
 
 #ifdef __APPLE__
 #include <Security/Security.h>
@@ -34,204 +32,6 @@ static wxString GetConfigPath() {
 
 static wxString GetConfigDir() {
     return wxString::FromUTF8(GlobalConfig::GetConfigPath());
-}
-
-static std::string base64_decode(const std::string& encoded) {
-    static const std::string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string decoded;
-    int val = 0, valb = -8;
-    for (unsigned char c : encoded) {
-        if (c == '=') break;
-        if (chars.find(c) == std::string::npos) continue;
-        val = (val << 6) + chars.find(c);
-        valb += 6;
-        if (valb >= 0) {
-            decoded.push_back(char((val >> valb) & 0xFF));
-            valb -= 8;
-        }
-    }
-    return decoded;
-}
-
-static std::string base64_encode(const std::string& input) {
-    static const std::string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string encoded;
-    int val = 0, valb = -6;
-    for (unsigned char c : input) {
-        val = (val << 8) + c;
-        valb += 8;
-        while (valb >= 0) {
-            encoded.push_back(chars[(val >> valb) & 0x3F]);
-            valb -= 6;
-        }
-    }
-    if (valb > -6) {
-        encoded.push_back(chars[((val << 8) >> (valb + 8)) & 0x3F]);
-    }
-    while (encoded.size() % 4) {
-        encoded.push_back('=');
-    }
-    return encoded;
-}
-
-static std::string derive_key(const std::string& password, const unsigned char* salt) {
-    // Legacy key derivation (MD5) for the old AES-CBC format
-    std::string salted = password + std::string((char*)salt, 8);
-    return GlobalConfig::ComputeMD5(salted);
-}
-
-static std::string derive_key_v2(const std::string& password, const unsigned char* salt, size_t saltLen) {
-    // PBKDF2-HMAC-SHA256, 100k iterations -> 32-byte key
-    std::string key(32, '\0');
-    PKCS5_PBKDF2_HMAC(password.data(), (int)password.size(),
-                    salt, (int)saltLen, 100000, EVP_sha256(),
-                    32, (unsigned char*)key.data());
-    return key;
-}
-
-static void fill_random(unsigned char* buf, size_t n) {
-    if (RAND_bytes(buf, (int)n) == 1) return;
-    std::random_device rd;
-    for (size_t i = 0; i < n; i++) {
-        buf[i] = static_cast<unsigned char>(rd());
-    }
-}
-
-static std::string encrypt_aes(const std::string& plaintext, const std::string& password) {
-    // v2 format: "v2:" + b64( salt[16] + iv[12] + ciphertext + tag[16] )
-    unsigned char salt[16], iv[12], tag[16];
-    fill_random(salt, sizeof(salt));
-    fill_random(iv, sizeof(iv));
-
-    std::string key = derive_key_v2(password, salt, sizeof(salt));
-
-    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-    if (!ctx) return "";
-
-    if (EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
-        EVP_EncryptInit_ex(ctx, nullptr, nullptr, (unsigned char*)key.data(), iv) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return "";
-    }
-
-    std::string ciphertext(plaintext.size(), '\0');
-    int len = 0, ciphertext_len = 0;
-    if (EVP_EncryptUpdate(ctx, (unsigned char*)ciphertext.data(), &len,
-                          (unsigned char*)plaintext.data(), (int)plaintext.size()) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return "";
-    }
-    ciphertext_len = len;
-    if (EVP_EncryptFinal_ex(ctx, (unsigned char*)ciphertext.data() + len, &len) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return "";
-    }
-    ciphertext_len += len;
-    ciphertext.resize(ciphertext_len);
-
-    if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, 16, tag) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return "";
-    }
-    EVP_CIPHER_CTX_free(ctx);
-
-    std::string blob;
-    blob.append((char*)salt, sizeof(salt));
-    blob.append((char*)iv, sizeof(iv));
-    blob.append(ciphertext);
-    blob.append((char*)tag, sizeof(tag));
-
-    return "v2:" + base64_encode(blob);
-}
-
-static std::string decrypt_aes(const std::string& ciphertext_b64, const std::string& password) {
-    if (ciphertext_b64.rfind("v2:", 0) == 0) {
-        // v2: AES-256-GCM + PBKDF2-HMAC-SHA256
-        std::string blob = base64_decode(ciphertext_b64.substr(3));
-        const size_t saltLen = 16, ivLen = 12, tagLen = 16;
-        if (blob.size() < saltLen + ivLen + tagLen) return "";
-
-        const unsigned char* salt = (unsigned char*)blob.data();
-        const unsigned char* iv = salt + saltLen;
-        const unsigned char* ct = iv + ivLen;
-        size_t ctLen = blob.size() - saltLen - ivLen - tagLen;
-        const unsigned char* tag = ct + ctLen;
-
-        std::string key = derive_key_v2(password, salt, saltLen);
-
-        EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-        if (!ctx) return "";
-        if (EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
-            EVP_DecryptInit_ex(ctx, nullptr, nullptr, (unsigned char*)key.data(), iv) != 1) {
-            EVP_CIPHER_CTX_free(ctx);
-            return "";
-        }
-        std::string plaintext(ctLen, '\0');
-        int len = 0, plaintext_len = 0;
-        if (EVP_DecryptUpdate(ctx, (unsigned char*)plaintext.data(), &len, ct, (int)ctLen) != 1) {
-            EVP_CIPHER_CTX_free(ctx);
-            return "";
-        }
-        plaintext_len = len;
-        if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, tagLen, (void*)tag) != 1 ||
-            EVP_DecryptFinal_ex(ctx, (unsigned char*)plaintext.data() + len, &len) != 1) {
-            EVP_CIPHER_CTX_free(ctx);
-            return "";
-        }
-        plaintext_len += len;
-        plaintext.resize(plaintext_len);
-        EVP_CIPHER_CTX_free(ctx);
-        return plaintext;
-    }
-
-    // Legacy v1: AES-256-CBC + MD5 key
-    std::string ciphertext = base64_decode(ciphertext_b64);
-
-    if (ciphertext.size() < 8 + AES_BLOCK_SIZE) {
-        return "";
-    }
-
-    // Extract salt and IV
-    unsigned char salt[8];
-    unsigned char iv[AES_BLOCK_SIZE];
-    memcpy(salt, ciphertext.data(), 8);
-    memcpy(iv, ciphertext.data() + 8, AES_BLOCK_SIZE);
-
-    std::string actual_ciphertext = ciphertext.substr(8 + AES_BLOCK_SIZE);
-
-    // Derive key
-    std::string key = derive_key(password, salt);
-
-    // Decrypt
-    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-    if (!ctx) return "";
-
-    if (EVP_DecryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr, (unsigned char*)key.c_str(), iv) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return "";
-    }
-
-    std::string plaintext;
-    plaintext.resize(actual_ciphertext.size() + AES_BLOCK_SIZE);
-    int len;
-    int plaintext_len;
-
-    if (EVP_DecryptUpdate(ctx, (unsigned char*)&plaintext[0], &len, (unsigned char*)actual_ciphertext.c_str(), actual_ciphertext.size()) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return "";
-    }
-    plaintext_len = len;
-
-    if (EVP_DecryptFinal_ex(ctx, (unsigned char*)&plaintext[len], &len) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return "";
-    }
-    plaintext_len += len;
-
-    plaintext.resize(plaintext_len);
-    EVP_CIPHER_CTX_free(ctx);
-
-    return plaintext;
 }
 
 #ifdef __APPLE__
@@ -436,7 +236,7 @@ static std::string EncodeStoredPassword(const std::string& deviceId,
     }
 #endif
     if (!password.empty() && !masterPassword.empty()) {
-        return encrypt_aes(password, masterPassword);
+        return CryptoUtils::EncryptAesWithPassword(password, masterPassword);
     }
     return "";
 }
@@ -451,7 +251,7 @@ static std::string DecodeStoredPassword(const std::string& stored,
     }
 #endif
     if (!stored.empty() && !masterPassword.empty()) {
-        return decrypt_aes(stored, masterPassword);
+        return CryptoUtils::DecryptAesWithPassword(stored, masterPassword);
     }
     return stored;
 }
@@ -497,6 +297,7 @@ std::vector<DeviceConfig> DeviceConfig::LoadFromFile() {
                 encryptedPassword = item.value("password", "");
                 dev.password = DecodeStoredPassword(encryptedPassword, dev.id, masterPassword);
             }
+            dev.modified_at = item.value("modified_at", 0L);
 
 #if defined(__APPLE__) || defined(_WIN32)
             if (!encryptedPassword.empty() && encryptedPassword != kKeychainMarker && !dev.password.empty()) {
@@ -533,6 +334,11 @@ void DeviceConfig::SaveToFile(const std::vector<DeviceConfig>& devices) {
         item["address"] = dev.address;
         item["port"] = dev.port;
         item["authType"] = dev.auth_method;
+        if (dev.modified_at == 0) {
+            item["modified_at"] = (long)time(nullptr);
+        } else {
+            item["modified_at"] = dev.modified_at;
+        }
 
         item["password"] = EncodeStoredPassword(dev.id, dev.password, masterPassword);
 
@@ -547,6 +353,7 @@ void DeviceConfig::SaveToFile(const std::vector<DeviceConfig>& devices) {
     }
 
     GlobalConfig::WriteFileAtomic(configPath.ToStdString(), data.dump(2));
+    SyncEngine::Instance().MarkDirty();
 }
 
 bool DeviceConfig::SaveLoginCredentials(const std::string& deviceId,

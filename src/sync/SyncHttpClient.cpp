@@ -1,0 +1,218 @@
+#include "SyncHttpClient.h"
+
+#include <openssl/ssl.h>
+#include <openssl/err.h>
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#pragma comment(lib, "ws2_32.lib")
+typedef int socklen_t;
+#else
+#include <sys/socket.h>
+#include <netdb.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#endif
+
+#include <cstring>
+#include <memory>
+
+namespace {
+
+struct SslDeleter { void operator()(SSL* p) const { SSL_free(p); } };
+struct SslCtxDeleter { void operator()(SSL_CTX* p) const { SSL_CTX_free(p); } };
+struct FileDeleter { void operator()(FILE* p) const { if (p) fclose(p); } };
+
+struct SocketGuard {
+    int fd = -1;
+    ~SocketGuard() {
+        if (fd >= 0) {
+#ifdef _WIN32
+            closesocket(fd);
+#else
+            close(fd);
+#endif
+        }
+    }
+};
+
+void InitSocketsOnce() {
+#ifdef _WIN32
+    static bool done = false;
+    if (!done) {
+        WSADATA wsa;
+        WSAStartup(MAKEWORD(2, 2), &wsa);
+        done = true;
+    }
+#endif
+}
+
+int ConnectTcp(const std::string& host, int port) {
+    struct addrinfo hints = {}, *res = nullptr;
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    std::string portStr = std::to_string(port);
+    if (getaddrinfo(host.c_str(), portStr.c_str(), &hints, &res) != 0) return -1;
+
+    int fd = -1;
+    for (struct addrinfo* p = res; p; p = p->ai_next) {
+        fd = (int)socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+        if (fd < 0) continue;
+        if (connect(fd, p->ai_addr, (socklen_t)p->ai_addrlen) == 0) break;
+#ifdef _WIN32
+        closesocket(fd);
+#else
+        close(fd);
+#endif
+        fd = -1;
+    }
+    freeaddrinfo(res);
+    return fd;
+}
+
+} // namespace
+
+SyncHttpClient::SyncHttpClient(const std::string& baseUrl) {
+    std::string url = baseUrl;
+    // Only HTTPS may carry sync or activation credentials.
+    auto pos = url.find("://");
+    if (pos != std::string::npos) {
+        m_tls = url.compare(0, pos, "https") == 0;
+        url = url.substr(pos + 3);
+    }
+    // strip trailing slash / path
+    auto slash = url.find('/');
+    if (slash != std::string::npos) url = url.substr(0, slash);
+    auto colon = url.rfind(':');
+    if (colon != std::string::npos) {
+        m_port = std::atoi(url.substr(colon + 1).c_str());
+        m_host = url.substr(0, colon);
+    } else {
+        m_host = url;
+        m_port = m_tls ? 443 : 80;
+    }
+    InitSocketsOnce();
+}
+
+SyncHttpClient::~SyncHttpClient() = default;
+
+SyncHttpClient::Response SyncHttpClient::Request(
+    const std::string& method,
+    const std::string& path,
+    const std::map<std::string, std::string>& headers,
+    const std::string& body) {
+    Response resp;
+    if (!m_tls || m_host.empty()) {
+        resp.error = "HTTPS required";
+        return resp;
+    }
+
+    SocketGuard sock;
+    sock.fd = ConnectTcp(m_host, m_port);
+    if (sock.fd < 0) {
+        resp.error = "tcp connect failed";
+        return resp;
+    }
+
+    // --- build request ---
+    std::string req = method + " " + path + " HTTP/1.1\r\n";
+    req += "Host: " + m_host + "\r\n";
+    req += "Connection: close\r\n";
+    if (!headers.count("Content-Type")) req += "Content-Type: application/json\r\n";
+    for (const auto& h : headers) {
+        req += h.first + ": " + h.second + "\r\n";
+    }
+    if (!body.empty()) {
+        req += "Content-Length: " + std::to_string(body.size()) + "\r\n";
+    }
+    req += "\r\n";
+    req += body;
+
+    // --- transport ---
+    std::string raw;
+    char buf[8192];
+    {
+        SSL_CTX* rawCtx = SSL_CTX_new(TLS_client_method());
+        std::unique_ptr<SSL_CTX, SslCtxDeleter> sslCtx(rawCtx);
+        if (!rawCtx) {
+            resp.error = "ssl ctx";
+            return resp;
+        }
+        SSL_CTX_set_verify(rawCtx, SSL_VERIFY_PEER, nullptr);
+        SSL_CTX_set_default_verify_paths(rawCtx);
+
+        std::unique_ptr<SSL, SslDeleter> ssl(SSL_new(rawCtx));
+        if (!ssl) {
+            resp.error = "ssl new";
+            return resp;
+        }
+        SSL_set_fd(ssl.get(), sock.fd);
+        SSL_set_tlsext_host_name(ssl.get(), m_host.c_str());
+        auto* param = SSL_get0_param(ssl.get());
+        if (X509_VERIFY_PARAM_set1_ip_asc(param, m_host.c_str()) != 1 &&
+            SSL_set1_host(ssl.get(), m_host.c_str()) != 1) {
+            resp.error = "invalid TLS host";
+            return resp;
+        }
+        if (SSL_connect(ssl.get()) != 1) {
+            resp.error = "tls handshake";
+            return resp;
+        }
+        size_t sent = 0;
+        while (sent < req.size()) {
+            int n = SSL_write(ssl.get(), req.data() + sent,
+                              (int)(req.size() - sent));
+            if (n <= 0) {
+                resp.error = "write failed";
+                return resp;
+            }
+            sent += (size_t)n;
+        }
+        for (;;) {
+            int n = SSL_read(ssl.get(), buf, sizeof(buf));
+            if (n <= 0) break;
+            raw.append(buf, (size_t)n);
+        }
+    }
+
+    // --- parse status line + headers ---
+    auto firstLineEnd = raw.find("\r\n");
+    if (firstLineEnd == std::string::npos) {
+        resp.error = "bad response";
+        return resp;
+    }
+    // "HTTP/1.1 200 OK"
+    auto sp1 = raw.find(' ');
+    if (sp1 == std::string::npos) {
+        resp.error = "bad status line";
+        return resp;
+    }
+    resp.status = std::atoi(raw.c_str() + sp1 + 1);
+
+    auto hdrEnd = raw.find("\r\n\r\n");
+    if (hdrEnd == std::string::npos) {
+        resp.error = "bad headers";
+        return resp;
+    }
+    std::string headerBlock = raw.substr(0, hdrEnd);
+    resp.body = raw.substr(hdrEnd + 4);
+
+    // Handle chunked transfer encoding if present
+    if (headerBlock.find("chunked") != std::string::npos) {
+        std::string out;
+        const char* p = resp.body.c_str();
+        for (;;) {
+            char* end = nullptr;
+            long chunk = strtol(p, &end, 16);
+            if (chunk <= 0) break;
+            const char* data = strstr(p, "\r\n");
+            if (!data) break;
+            data += 2;
+            out.append(data, (size_t)chunk);
+            p = data + chunk;
+        }
+        if (!out.empty()) resp.body = std::move(out);
+    }
+    return resp;
+}

@@ -13,6 +13,7 @@ struct DeviceConfig {
     std::string auth_method = "password";
     std::string password;
     std::string key;
+    long modified_at = 0;   // unix ts; sync merge arbitration
 
     static std::vector<DeviceConfig> LoadFromFile();
     static void SaveToFile(const std::vector<DeviceConfig>& devices);
