@@ -59,21 +59,48 @@ add_executable(OceanTerm WIN32
     src/RootPanel.cpp
     src/CommandInterceptor.cpp
     src/UserManualDialog.cpp
+    src/License.cpp
+    src/AccountPanel.cpp
+    src/AccountHttp.cpp
+    src/CryptoUtils.cpp
+    src/sync/SyncHttpClient.cpp
+    src/sync/SyncCloud.cpp
+    src/sync/SyncEngine.cpp
+    src/sync/SyncManifest.cpp
+    src/sync/SyncMembers.cpp
+    src/sync/SyncState.cpp
 )
 
 # Add include directories
 target_include_directories(OceanTerm PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/libvterm/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvterm/include
 )
 
-# libvterm static library built per-arch (build_installer.ps1 builds it into libvterm/build-<arch>)
+# libvterm static library built per-arch under third_party/libvterm/build-<arch>
 if(CMAKE_GENERATOR_PLATFORM)
     string(TOLOWER "${CMAKE_GENERATOR_PLATFORM}" OTERM_ARCH)
 else()
     set(OTERM_ARCH "arm64")
 endif()
-set(VTERM_LIB ${CMAKE_CURRENT_SOURCE_DIR}/libvterm/build-${OTERM_ARCH}/Release/vterm.lib)
+set(VTERM_LIB ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvterm/build-${OTERM_ARCH}/Release/vterm.lib)
+
+# Account/licensing: same knobs as the macOS target. Both values are public
+# metadata (the origin and the OAuth client id), safe to ship in binaries.
+set(OTERM_ACCOUNT_ORIGIN "https://oterm-home.freedomsalmon.com" CACHE STRING "Trusted HTTPS origin of the OTerm account Worker")
+set(OTERM_GITHUB_CLIENT_ID "Ov23lihOLQT4PuevZZyh" CACHE STRING "Public client ID of the GitHub OAuth app")
+if(OTERM_GITHUB_CLIENT_ID)
+    if(NOT OTERM_GITHUB_CLIENT_ID MATCHES "^[A-Za-z0-9._-]+$")
+        message(FATAL_ERROR "OTERM_GITHUB_CLIENT_ID must be URL-safe")
+    endif()
+    target_compile_definitions(OceanTerm PRIVATE OTERM_GITHUB_CLIENT_ID="${OTERM_GITHUB_CLIENT_ID}")
+endif()
+if(OTERM_ACCOUNT_ORIGIN)
+    if(NOT OTERM_ACCOUNT_ORIGIN MATCHES "^https://[A-Za-z0-9.-]+(:[0-9]+)?$")
+        message(FATAL_ERROR "OTERM_ACCOUNT_ORIGIN must be an HTTPS origin without a path")
+    endif()
+    target_compile_definitions(OceanTerm PRIVATE OTERM_ACCOUNT_ORIGIN="${OTERM_ACCOUNT_ORIGIN}")
+endif()
 
 # Compiler-specific options
 if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
@@ -102,6 +129,7 @@ target_link_libraries(OceanTerm PRIVATE
     wx::net
     wx::html
     OpenGL::GL
+    OpenSSL::SSL
     OpenSSL::Crypto
     )
 
