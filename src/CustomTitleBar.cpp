@@ -624,6 +624,12 @@ void CustomTitleBar::OnUpgrade(wxCommandEvent& event) {
     auto* sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(CreateAccountPanel(&dialog), 1, wxEXPAND | wxALL, 8);
     dialog.SetSizerAndFit(sizer);
+    // Fit can come out cramped once hidden controls collapse; give the
+    // dialog a reasonable minimum so buttons are never clipped.
+    const wxSize minSize = dialog.FromDIP(wxSize(640, 720));
+    if (dialog.GetSize().x < minSize.x || dialog.GetSize().y < minSize.y)
+        dialog.SetSize(minSize);
+    dialog.SetMinSize(minSize);
     dialog.CentreOnParent();
     dialog.ShowModal();
 }
