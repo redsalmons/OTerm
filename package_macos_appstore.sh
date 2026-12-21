@@ -59,12 +59,17 @@ elif [ "$MODE" = store ]; then
     OTERM_BIN_ARM64="build_store_arm64/bin/OceanTerm"
     OTERM_BIN_X86="build_store_x86/bin/OceanTerm"
 else
-    cmake -S . -B build_mac -DCMAKE_BUILD_TYPE=Release \
+    # Sandbox builds exercise the same StoreKit path as the store build,
+    # so they need the Ninja/Xcode generator for src/StoreKitIAP.swift
+    # too. build_mac/build_x86 stay Makefile dirs for the no-IAP DMG.
+    cmake -S . -B build_sandbox_arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-    cmake -S . -B build_x86 -DCMAKE_BUILD_TYPE=Release \
+    cmake -S . -B build_sandbox_x86 -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-    cmake --build build_mac -j4
-    cmake --build build_x86 -j4
+    cmake --build build_sandbox_arm64 -j4
+    cmake --build build_sandbox_x86 -j4
+    OTERM_BIN_ARM64="build_sandbox_arm64/bin/OceanTerm"
+    OTERM_BIN_X86="build_sandbox_x86/bin/OceanTerm"
 fi
 # Export so universal.sh sees the override; empty falls back to its defaults.
 export OTERM_BIN_ARM64 OTERM_BIN_X86
