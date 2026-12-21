@@ -77,7 +77,7 @@ int ConnectTcp(const std::string& host, int port) {
 // vcpkg OpenSSL has no default trust store on Windows; load the
 // OS ROOT certificate store into ctx.
 void LoadWindowsRootCerts(SSL_CTX* ctx) {
-    HCERTSTORE store = CertOpenSystemStore(0, "ROOT");
+    HCERTSTORE store = CertOpenSystemStoreW(0, L"ROOT");
     if (!store) return;
     X509_STORE* x509Store = SSL_CTX_get_cert_store(ctx);
     PCCERT_CONTEXT certCtx = nullptr;
