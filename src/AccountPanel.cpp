@@ -256,7 +256,6 @@ public:
         auto line = [this, bullets](const char* text, int top = 0) {
             auto t = new wxStaticText(this, wxID_ANY, tr(text),
                                       wxDefaultPosition, wxSize(600, -1));
-            t->Wrap(600);
             bullets->Add(t, 0, wxTOP | wxALIGN_LEFT, top);
         };
         auto title = new wxStaticText(this, wxID_ANY,
@@ -273,10 +272,12 @@ public:
         line("• Do not share your account — its data syncs across devices.");
         line("• The license follows your account — Pro activates on sign-in.");
         line("• Refunds revoke the license — Free keeps working.");
+        line("• New Pro features stay free for existing Pro users.");
         layout->Add(bullets, 0, wxTOP | wxALIGN_CENTER_HORIZONTAL, 4);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition,
                                   wxSize(600, -1), wxALIGN_CENTER_HORIZONTAL);
         status->Wrap(600);
+        status->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
         // Keep the status block a fixed two text lines below the bullets.
         layout->Add(0, status->GetCharHeight() * 2, 0);
         layout->Add(status, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 0);
@@ -313,6 +314,7 @@ public:
         });
         appleEnabled = *kAccountOrigin;
         purchase = button("Upgrade to Pro", [this] { Buy(); });
+        purchase->SetDefault();
 #ifdef OTERM_APPLE_IAP
         iapEnabled = *kAccountOrigin && *OTERM_APPLE_PRODUCT_ID;
 #else

@@ -565,3 +565,6 @@ msgstr "无法保存登录凭据。"
 
 msgid "Account service not configured."
 msgstr "尚未配置账号服务。"
+
+msgid "• New Pro features stay free for existing Pro users."
+msgstr "• 后续新增的 Pro 功能，Pro 用户免费使用。"
