@@ -10,7 +10,9 @@
 #endif
 #include <nlohmann/json.hpp>
 #include <wx/statline.h>
-#include <wx/weakref.h>#include <chrono>
+#include <wx/weakref.h>
+#include <algorithm>
+#include <chrono>
 #include <future>
 #include <thread>
 #include <utility>
@@ -48,7 +50,7 @@ class AccountPanel final : public wxPanel {
 
     void ShowState(const wxString& message, bool busy = false) {
         status->SetLabelText(message);
-        status->Wrap(520);
+        status->Wrap(600);
         bool login = session.empty() && !busy;
         github->Show(login);
         github->Enable(*kAccountOrigin);
@@ -58,6 +60,15 @@ class AccountPanel final : public wxPanel {
         logout->Show(!session.empty() && !busy);
         cancel->Show(busy && session.empty());
         Layout();
+        // Content height changes with state; grow the hosting dialog
+        // if needed, never shrink a size the user chose.
+        if (auto* dlg = wxDynamicCast(GetParent(), wxDialog)) {
+            const wxSize need = dlg->GetBestSize(), cur = dlg->GetSize();
+            if (need.x > cur.x || need.y > cur.y) {
+                dlg->SetSize(std::max(need.x, cur.x), std::max(need.y, cur.y));
+                dlg->SetMinSize(dlg->GetSize());
+            }
+        }
     }
 
     void Idle(const wxString& message) {
@@ -256,6 +267,7 @@ public:
         auto line = [this, bullets](const char* text, int top = 0) {
             auto t = new wxStaticText(this, wxID_ANY, tr(text),
                                       wxDefaultPosition, wxSize(600, -1));
+            t->Wrap(600);
             bullets->Add(t, 0, wxTOP | wxALIGN_LEFT, top);
         };
         auto title = new wxStaticText(this, wxID_ANY,
