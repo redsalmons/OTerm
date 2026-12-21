@@ -314,7 +314,7 @@ public:
             if (e.IsShown() && !loaded && *kAccountOrigin) Load();
             e.Skip();
         });
-        ShowState(*kAccountOrigin ? "" : tr("Account service not configured."));
+        ShowState(*kAccountOrigin ? wxString() : tr("Account service not configured."));
     }
 };
 }
