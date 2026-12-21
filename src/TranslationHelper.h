@@ -18,10 +18,11 @@ public:
     static void Load(const wxString& language);
     static wxString Translate(const wxString& text);
     static wxString Tr(const wxString& text);
-    // Source literals are UTF-8; the implicit const char* -> wxString
-    // conversion would decode them in the system codepage (GBK on
-    // Chinese Windows), mangling both the msgid lookup and the text.
+    // Source literals are UTF-8; the implicit const char*/std::string ->
+    // wxString conversion would decode them in the system codepage (GBK
+    // on Chinese Windows), mangling both the msgid lookup and the text.
     static wxString Tr(const char* text) { return Translate(wxString::FromUTF8(text)); }
+    static wxString Tr(const std::string& text) { return Translate(wxString::FromUTF8(text)); }
 
 private:
     static std::map<wxString, wxString> s_translations;
