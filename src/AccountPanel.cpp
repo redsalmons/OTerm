@@ -272,10 +272,13 @@ public:
         line("• The license follows your account — Pro activates on sign-in.");
         line("• Refunds revoke the license — Free keeps working.");
         layout->Add(bullets, 0, wxTOP | wxALIGN_CENTER_HORIZONTAL, 4);
-        layout->AddStretchSpacer(1);
-        status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition, wxSize(560, -1));
+        status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition,
+                                  wxSize(560, -1), wxALIGN_CENTER_HORIZONTAL);
         status->Wrap(560);
-        layout->Add(status, 0, wxALL | wxALIGN_CENTER, 8);
+        // Keep the status block a fixed two text lines below the bullets.
+        layout->Add(0, status->GetCharHeight() * 2, 0);
+        layout->Add(status, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 0);
+        layout->AddStretchSpacer(1);
         auto button = [&](const char* label, auto action) {
             auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
