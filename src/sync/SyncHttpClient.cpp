@@ -6,7 +6,9 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <wincrypt.h>
 #pragma comment(lib, "ws2_32.lib")
+#pragma comment(lib, "crypt32.lib")
 typedef int socklen_t;
 #else
 #include <sys/socket.h>
@@ -70,6 +72,26 @@ int ConnectTcp(const std::string& host, int port) {
     freeaddrinfo(res);
     return fd;
 }
+
+#ifdef _WIN32
+// vcpkg OpenSSL has no default trust store on Windows; load the
+// OS ROOT certificate store into ctx.
+void LoadWindowsRootCerts(SSL_CTX* ctx) {
+    HCERTSTORE store = CertOpenSystemStore(0, "ROOT");
+    if (!store) return;
+    X509_STORE* x509Store = SSL_CTX_get_cert_store(ctx);
+    PCCERT_CONTEXT certCtx = nullptr;
+    while ((certCtx = CertEnumCertificatesInStore(store, certCtx))) {
+        const unsigned char* der = certCtx->pbCertEncoded;
+        X509* x509 = d2i_X509(nullptr, &der, (long)certCtx->cbCertEncoded);
+        if (x509) {
+            X509_STORE_add_cert(x509Store, x509);
+            X509_free(x509);
+        }
+    }
+    CertCloseStore(store, 0);
+}
+#endif
 
 } // namespace
 
@@ -141,6 +163,9 @@ SyncHttpClient::Response SyncHttpClient::Request(
         }
         SSL_CTX_set_verify(rawCtx, SSL_VERIFY_PEER, nullptr);
         SSL_CTX_set_default_verify_paths(rawCtx);
+#ifdef _WIN32
+        LoadWindowsRootCerts(rawCtx);
+#endif
 
         std::unique_ptr<SSL, SslDeleter> ssl(SSL_new(rawCtx));
         if (!ssl) {
