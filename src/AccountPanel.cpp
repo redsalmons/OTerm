@@ -9,6 +9,7 @@
 #include "AppleSignIn.h"
 #endif
 #include <nlohmann/json.hpp>
+#include <wx/statline.h>
 #include <wx/weakref.h>#include <chrono>
 #include <future>
 #include <thread>
@@ -254,15 +255,16 @@ public:
         auto bullets = new wxBoxSizer(wxVERTICAL);
         auto line = [this, bullets](const char* text, int top = 0) {
             auto t = new wxStaticText(this, wxID_ANY, tr(text),
-                                      wxDefaultPosition, wxSize(560, -1));
-            t->Wrap(560);
+                                      wxDefaultPosition, wxSize(600, -1));
+            t->Wrap(600);
             bullets->Add(t, 0, wxTOP | wxALIGN_LEFT, top);
         };
         auto title = new wxStaticText(this, wxID_ANY,
             tr("OTerm Pro · one-time purchase · bound to your account"),
-            wxDefaultPosition, wxSize(560, -1), wxALIGN_CENTER_HORIZONTAL);
+            wxDefaultPosition, wxSize(600, -1), wxALIGN_CENTER_HORIZONTAL);
         title->SetFont(title->GetFont().Scaled(1.1).Bold());
-        title->Wrap(560);
+        title->Wrap(600);
+        layout->AddStretchSpacer(1);
         layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
         line("• Pro includes everything in Free.", 6);
         line("• End-to-end encrypted cloud sync.");
@@ -273,12 +275,14 @@ public:
         line("• Refunds revoke the license — Free keeps working.");
         layout->Add(bullets, 0, wxTOP | wxALIGN_CENTER_HORIZONTAL, 4);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition,
-                                  wxSize(560, -1), wxALIGN_CENTER_HORIZONTAL);
-        status->Wrap(560);
+                                  wxSize(600, -1), wxALIGN_CENTER_HORIZONTAL);
+        status->Wrap(600);
         // Keep the status block a fixed two text lines below the bullets.
         layout->Add(0, status->GetCharHeight() * 2, 0);
         layout->Add(status, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 0);
         layout->AddStretchSpacer(1);
+        auto sep = new wxStaticLine(this);
+        layout->Add(sep, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 8);
         auto button = [&](const char* label, auto action) {
             auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
