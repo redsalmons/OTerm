@@ -1,45 +1,28 @@
 #!/usr/bin/env python3
-"""
-Create macOS icon from source PNG
-Creates an iconset with all required sizes for macOS
-"""
+"""Generate macOS and Windows icons from OceanTerm.svg on macOS (requires Pillow)."""
 
-import os
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-# Source image
-source_image = "/Users/steven/workspace/ot.png"
+from PIL import Image
 
-# Check if source image exists
-if not os.path.exists(source_image):
-    print(f"Error: Source image not found: {source_image}")
-    exit(1)
+root = Path(__file__).resolve().parent
 
-# Sizes required for macOS iconset
-sizes = [16, 32, 128, 256, 512, 1024]
-retina_sizes = [16, 32, 128, 256, 512]
+with TemporaryDirectory() as tmp:
+    png = Path(tmp) / "OceanTerm.png"
+    subprocess.run(["sips", "-s", "format", "png", root / "OceanTerm.svg",
+                    "--out", png], check=True)
+    image = Image.open(png).convert("RGBA")
+    iconset = Path(tmp) / "OceanTerm.iconset"
+    iconset.mkdir()
+    for size in (16, 32, 128, 256, 512):
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            pixels = size * scale
+            icon = image.resize((pixels, pixels), Image.Resampling.LANCZOS)
+            icon.save(iconset / f"icon_{size}x{size}{suffix}.png")
 
-# Create iconset directory
-iconset_dir = "OceanTerm.iconset"
-os.makedirs(iconset_dir, exist_ok=True)
-
-# Generate PNGs for each size using sips
-for size in sizes:
-    output = f"{iconset_dir}/icon_{size}x{size}.png"
-    subprocess.run(['sips', '-s', 'format', 'png', '-z', str(size), str(size), 
-                   source_image, '--out', output], capture_output=True)
-    print(f"Created {output}")
-
-# Generate @2x versions for Retina
-for size in retina_sizes:
-    output = f"{iconset_dir}/icon_{size}x{size}@2x.png"
-    subprocess.run(['sips', '-s', 'format', 'png', '-z', str(size*2), str(size*2), 
-                   source_image, '--out', output], capture_output=True)
-    print(f"Created {output}")
-
-# Convert iconset to icns
-subprocess.run(['iconutil', '-c', 'icns', iconset_dir])
-print(f"Created OceanTerm.icns")
-
-# Remove iconset directory (icns file is created separately)
-subprocess.run(['rm', '-rf', iconset_dir])
+    subprocess.run(["iconutil", "-c", "icns", iconset, "-o", root / "OceanTerm.icns"],
+                   check=True)
+    image.save(root / "src/OceanTerm.ico", bitmap_format="bmp",
+               sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sea" x2=".35" y2="1">
+      <stop stop-color="#1268a8"/>
+      <stop offset=".46" stop-color="#073662"/>
+      <stop offset="1" stop-color="#041329"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#85eaff" stop-opacity=".65"/>
+      <stop offset=".6" stop-color="#2488c3" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#175584" stop-opacity=".6"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".2" y2="1">
+      <stop stop-color="white"/>
+      <stop offset=".65" stop-color="#f0fcff"/>
+      <stop offset="1" stop-color="#9befff"/>
+    </linearGradient>
+    <linearGradient id="swell" x2="1" y2=".35">
+      <stop stop-color="#087eef"/>
+      <stop offset=".55" stop-color="#02e2dc"/>
+      <stop offset="1" stop-color="#65fff3"/>
+    </linearGradient>
+    <linearGradient id="current" x2=".9" y2=".3">
+      <stop stop-color="#17e7ff"/>
+      <stop offset="1" stop-color="#0062df"/>
+    </linearGradient>
+    <path id="tile" d="M512 104H388C188 104 104 188 104 388V636C104 836 188 920 388 920H636C836 920 920 836 920 636V388C920 188 836 104 636 104Z"/>
+    <path id="prompt" d="M309 309L484 451 309 593"/>
+  </defs>
+  <use href="#tile" y="12" fill="#00132b" opacity=".17"/>
+  <use href="#tile" fill="url(#sea)" stroke="url(#rim)" stroke-width="6"/>
+  <g fill="none" stroke-width="94" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#prompt" y="10" stroke="#00213f" opacity=".6"/>
+    <use href="#prompt" stroke="url(#ice)"/>
+  </g>
+  <path fill="url(#current)" d="M390 694C529 759 659 519 809 622C716 609 651 778 501 754Q429 743 390 694Z"/>
+  <path fill="url(#swell)" d="M390 694C543 717 646 451 817 606C676 553 588 817 390 694Z"/>
+  <path fill="#c5ffff" opacity=".75" d="M390 694C543 717 646 451 817 606C644 475 546 725 390 694Z"/>
+</svg>

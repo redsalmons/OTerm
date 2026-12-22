@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_NAME="OceanTerm"
 APP_DISPLAY_NAME="OceanTerm"
-VERSION="1.0.8"
+VERSION="$(cat "${0:A:h}/VERSION")"
 
 ARM64_BIN="${OTERM_BIN_ARM64:-build_mac/bin/OceanTerm}"
 X86_BIN="${OTERM_BIN_X86:-build_x86/bin/OceanTerm}"
