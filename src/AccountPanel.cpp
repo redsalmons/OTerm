@@ -277,14 +277,13 @@ public:
         title->Wrap(600);
         layout->AddStretchSpacer(1);
         layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
-        line("• Pro includes everything in Free.", 6);
-        line("• End-to-end encrypted cloud sync.");
-        line("• Works on every device you sign in: macOS, Windows, Linux");
-        line("• Sign in via GitHub or Apple — OTerm never sees your credentials.", 4);
-        line("• Do not share your account — its data syncs across devices.");
-        line("• The license follows your account — Pro activates on sign-in.");
-        line("• Refunds revoke the license — Free keeps working.");
-        line("• New Pro features stay free for existing Pro users.");
+        line("• Perpetual license — one-time purchase, lifetime use.", 6);
+        line("• End-to-end encrypted (E2EE) cloud sync.");
+        line("• Cross-platform: macOS, Windows, Linux — one license, all devices.");
+        line("• Federated sign-in via GitHub or Apple — credentials never touch OTerm.", 4);
+        line("• Account-bound license — activates on sign-in; not transferable.");
+        line("• Refund = license revocation; Free tier stays functional.");
+        line("• Future Pro updates included free for license holders.");
         layout->Add(bullets, 0, wxTOP | wxALIGN_CENTER_HORIZONTAL, 4);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition,
                                   wxSize(600, -1), wxALIGN_CENTER_HORIZONTAL);
