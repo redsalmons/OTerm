@@ -39,6 +39,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>LSMinimumSystemVersion</key><string>12.0</string>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 </dict>
 </plist>
