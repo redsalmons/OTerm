@@ -273,6 +273,14 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/config)
     )
 endif()
 
+if(WIN32)
+    find_package(CURL CONFIG REQUIRED)
+    target_link_libraries(OceanTerm PRIVATE CURL::libcurl)
+elseif(NOT APPLE)
+    pkg_check_modules(ACCOUNT_CURL REQUIRED IMPORTED_TARGET libcurl)
+    target_link_libraries(OceanTerm PRIVATE PkgConfig::ACCOUNT_CURL)
+endif()
+
 # Defaults point at the official account service so out-of-the-box builds
 # (Windows/Linux/macOS) carry sign-in and Pro purchase. Self-hosters override
 # both with -DOTERM_ACCOUNT_ORIGIN/-DOTERM_GITHUB_CLIENT_ID at configure time.
@@ -293,7 +301,11 @@ endif()
 
 # StoreKit 2 (IAP) is Swift-only; only Ninja/Xcode generators can mix it in.
 # Other generators simply build without the purchase button.
-set(OTERM_APPLE_PRODUCT_ID "com.oceanterm.pro" CACHE STRING "App Store non-consumable product ID")
+# Migrate existing build directories off the retired consumable SKU.
+if(OTERM_APPLE_PRODUCT_ID STREQUAL "com.oceanterm.pro")
+    unset(OTERM_APPLE_PRODUCT_ID CACHE)
+endif()
+set(OTERM_APPLE_PRODUCT_ID "com.oceanterm.pro.lifetime" CACHE STRING "App Store non-consumable product ID")
 if(APPLE AND CMAKE_GENERATOR MATCHES "Ninja|Xcode")
     # swiftc takes -target, not -arch; map the requested macOS arch onto it.
     if(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")

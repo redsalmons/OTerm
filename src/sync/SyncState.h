@@ -20,6 +20,7 @@ public:
     // ---- space membership ----
     bool Joined() const { return !m_ns.empty() && !m_secret.empty(); }
     bool Enabled() const { return m_enabled && Joined(); }
+    bool Sandbox() const { return m_sandbox; }
     const std::string& Server() const { return m_server; }
     const std::string& Ns() const { return m_ns; }
     const std::string& Secret() const { return m_secret; }
@@ -67,6 +68,7 @@ private:
 
     bool m_enabled = false;
     std::string m_server;
+    bool m_sandbox = false;
     std::string m_ns;
     std::string m_secret;        // loaded from vault / 0600 file
     std::string m_founderFp;

@@ -2,6 +2,9 @@
 #include "../CryptoUtils.h"
 #include "../DeviceConfig.h"
 #include "../GlobalConfig.h"
+#ifdef OTERM_APPLE_IAP
+#include "../License.h"
+#endif
 
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -77,6 +80,9 @@ void SyncState::SetEnabled(bool on) {
 bool SyncState::Join(const std::string& server, const std::string& ns,
                      const std::string& secret, const std::string& founderFp) {
     m_server = server;
+#ifdef OTERM_APPLE_IAP
+    m_sandbox = !License::Instance().SandboxTicket().empty();
+#endif
     m_ns = ns;
     m_founderFp = founderFp;
     if (!StoreSecret(kSecretName, secret)) return false;
@@ -87,6 +93,7 @@ bool SyncState::Join(const std::string& server, const std::string& ns,
 
 void SyncState::Leave() {
     m_enabled = false;
+    m_sandbox = false;
     m_ns.clear();
     m_secret.clear();
     m_founderFp.clear();
@@ -134,6 +141,7 @@ bool SyncState::Load() {
         json j = json::parse(f);
         m_enabled = j.value("enabled", false);
         m_server = j.value("server", "");
+        m_sandbox = j.value("sandbox", false);
         m_ns = j.value("ns", "");
         m_founderFp = j.value("founder_fp", "");
         m_deviceName = j.value("device_name", "");
@@ -161,6 +169,7 @@ bool SyncState::Save() {
     json j;
     j["enabled"] = m_enabled;
     j["server"] = m_server;
+    if (m_sandbox) j["sandbox"] = true;
     j["ns"] = m_ns;
     j["founder_fp"] = m_founderFp;
     j["device_name"] = m_deviceName;

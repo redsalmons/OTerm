@@ -2,6 +2,7 @@
 
 #include <string>
 #include <mutex>
+#include <cstdint>
 
 // Holds the user's "OT-..." license key.
 //
@@ -24,8 +25,18 @@ public:
 
     static License& Instance();
 
+    enum class Entitlement { Free, SandboxPro, Pro };
+    struct Access {
+        Entitlement type;
+        int64_t expiresAt = 0;
+    };
+    Access GetAccess() const;
     std::string Key() const;
     bool Pro() const;
+#ifdef OTERM_APPLE_IAP
+    bool SetSandbox(const std::string& ticket, int64_t expires);
+    std::string SandboxTicket() const;
+#endif
     Info GetInfo() const;
     bool Activated() const;
     std::string LastError() const;
@@ -50,7 +61,7 @@ public:
 private:
     License();
     void Load();
-    bool Persist() const;
+    bool Persist(const std::string& key, const std::string& account) const;
     void TryActivate();     // blocking; invoked on a detached thread
     std::string LicensePath() const;
     std::string DeviceIdPath() const;
@@ -64,4 +75,8 @@ private:
     bool m_activating = false;
     std::string m_lastError;
     std::string m_deviceId;
+#ifdef OTERM_APPLE_IAP
+    std::string m_sandboxTicket;
+    int64_t m_sandboxExpiry = 0;
+#endif
 };

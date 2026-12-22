@@ -89,14 +89,14 @@ if [ "$MODE" = sandbox ]; then
     # the app at launch — so strip the entitlement and let it run with
     # IAP + web sign-in only.
     if [ -n "${OTERM_SANDBOX_PROFILE:-}" ]; then
-        cp "$OTERM_SANDBOX_PROFILE" "$APP/Contents/embedded.provisionprofile"
+        cp -X "$OTERM_SANDBOX_PROFILE" "$APP/Contents/embedded.provisionprofile"
     else
         /usr/libexec/PlistBuddy -c \
             "Delete :com.apple.developer.applesignin" "$ENTITLEMENTS" 2>/dev/null || true
     fi
 else
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $OTERM_STORE_BUILD_NUMBER" "$PLIST"
-    cp "$OTERM_STORE_PROFILE" "$APP/Contents/embedded.provisionprofile"
+    cp -X "$OTERM_STORE_PROFILE" "$APP/Contents/embedded.provisionprofile"
 fi
 
 # App Store bundles keep executable dependencies in the standard code directory.
@@ -120,6 +120,7 @@ done
 codesign --force --sign "$SIGN_ID" --identifier "$BUNDLE_ID" --options runtime \
     "${TS[@]}" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
+python3 cmake/CheckAppStoreQuarantine.py "$APP"
 codesign --display --entitlements - "$APP"
 
 if [ "$MODE" = store ]; then
@@ -128,6 +129,7 @@ if [ "$MODE" = store ]; then
     productbuild --component "$APP" /Applications \
         --sign "$OTERM_STORE_INSTALLER_IDENTITY" "$PKG"
     pkgutil --check-signature "$PKG"
+    python3 cmake/CheckAppStoreQuarantine.py "$PKG"
     echo "Submission candidate: $PKG (not uploaded; see APP_STORE.md for remaining validation)"
 else
     echo "Local sandbox test app: $APP"

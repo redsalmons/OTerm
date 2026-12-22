@@ -498,7 +498,7 @@ void CustomTitleBar::OnDrawerClicked(wxCommandEvent& event) {
     menu.Append(ID_SETTINGS, TranslationHelper::Tr("settings"));
     menu.Append(ID_NEW_TERMINAL, TranslationHelper::Tr("deviceList"));
     menu.Append(ID_UPGRADE, License::Instance().Pro()
-                ? wxString("OTerm Pro")
+                ? wxString("OceanTerm Pro")
                 : TranslationHelper::Tr("upgradeToPro"));
     menu.Append(ID_HELP, TranslationHelper::Tr("help"));
 
@@ -618,7 +618,8 @@ void CustomTitleBar::OnUpgrade(wxCommandEvent& event) {
     // The account panel covers all three states: sign-in prompt,
     // "Upgrade to Pro" (IAP on MAS builds, Creem checkout elsewhere),
     // or the activated Pro status once purchased.
-    wxDialog dialog(this, wxID_ANY, TranslationHelper::Tr("upgradeToPro"),
+    wxDialog dialog(this, wxID_ANY, License::Instance().Pro()
+                    ? wxString("OceanTerm Pro") : TranslationHelper::Tr("upgradeToPro"),
                     wxDefaultPosition, wxDefaultSize,
                     wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
     auto* sizer = new wxBoxSizer(wxVERTICAL);

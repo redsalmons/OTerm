@@ -42,6 +42,7 @@ function getSecret(request) {
  * Returns the license-id hash on success, or a failure Response.
  */
 async function checkLicense(env, request, ns) {
+  if (env.sandboxOwner) return env.sandboxOwner;
   if (!env.LICENSE_PUBKEY) return fail("license_required", 401);
   const key = request.headers.get("X-OT-License");
   // Same two-mode verify as /activate: unbound first, then look up the
@@ -478,6 +479,20 @@ export default {
       const path = `/${parts.slice(2).join("/")}`;
       const rest = parts.slice(2);
       const method = request.method;
+
+      // Test tickets can only address sync routes in the separate test database.
+      // Validate on every request, including previously created namespaces.
+      const ticket = request.headers.get("X-OT-License");
+      if (ticket?.startsWith("SB-")) {
+        if (!env.SANDBOX_DB || !/^SB-[a-f0-9]{64}$/.test(ticket) ||
+            !(NS_PATTERN.test(rest[0]) || path === "/pair" || path === "/claim"))
+          return fail("license_invalid", 403);
+        const grant = await env.SANDBOX_DB.prepare(`SELECT account_hash FROM sandbox_grants
+          WHERE ticket_hash=? AND revoked=0 AND expires_at>?`)
+          .bind(await sha256Hex(ticket), epoch()).first();
+        if (!grant) return fail("license_invalid", 403);
+        env = { DB: env.SANDBOX_DB, STORAGE_KEY: env.STORAGE_KEY, sandboxOwner: grant.account_hash };
+      }
 
       if (method === "GET") {
         if (path === "/auth/apple/poll") return await applePoll(env, request);

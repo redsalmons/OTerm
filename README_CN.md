@@ -26,7 +26,7 @@
 
 ```bash
 # 使用 vcpkg 安装依赖
-vcpkg install wxwidgets:x64-windows
+vcpkg install wxwidgets:x64-windows "curl[core,ssl]:x64-windows"
 
 # 编译项目
 mkdir build
@@ -37,9 +37,12 @@ cmake --build . --config Release
 
 ### Linux
 
+wxWidgets 启用 `wxSecretStore` 时使用桌面密钥环保存账号会话。
+密钥环不可用时，会话仅保留在内存中，不写入明文令牌。
+
 ```bash
 # 安装依赖
-sudo apt-get install libwxgtk3.2-dev libgtk-3-dev libvterm-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core fonts-noto-cjk cmake build-essential
+sudo apt-get install libcurl4-openssl-dev libwxgtk3.2-dev libgtk-3-dev libvterm-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core fonts-noto-cjk cmake build-essential
 
 # 编译项目
 mkdir build

@@ -1,8 +1,40 @@
 #include "AccountHttp.h"
 #include "LicenseIssuer.h"
-#ifdef __APPLE__
 #include <curl/curl.h>
+#include <cstdio>
+#include <thread>
+#include <chrono>
+#ifdef __APPLE__
+#include <os/log.h>
 #endif
+
+namespace {
+bool Transient(CURLcode result, long status) {
+    if (result == CURLE_OK) return status == 502 || status == 503 || status == 504;
+    return result == CURLE_COULDNT_CONNECT || result == CURLE_COULDNT_RESOLVE_HOST ||
+           result == CURLE_OPERATION_TIMEDOUT || result == CURLE_RECV_ERROR ||
+           result == CURLE_SEND_ERROR || result == CURLE_GOT_NOTHING ||
+           result == CURLE_HTTP2 || result == CURLE_HTTP2_STREAM;
+}
+
+void LogFailure(CURL* curl, const std::string& path, int attempt, CURLcode code, long status) {
+    double dns = 0, tcp = 0, tls = 0, total = 0;
+    curl_easy_getinfo(curl, CURLINFO_NAMELOOKUP_TIME, &dns);
+    curl_easy_getinfo(curl, CURLINFO_CONNECT_TIME, &tcp);
+    curl_easy_getinfo(curl, CURLINFO_APPCONNECT_TIME, &tls);
+    curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &total);
+    // Never log OAuth state, authorization headers, response data or transaction tickets.
+    char line[256];
+    std::snprintf(line, sizeof(line),
+        "OTerm account %s attempt=%d curl=%d HTTP=%ld dns=%.3f tcp=%.3f tls=%.3f total=%.3f",
+        path.substr(0, path.find('?')).c_str(), attempt, static_cast<int>(code), status, dns, tcp, tls, total);
+#ifdef __APPLE__
+    os_log_error(OS_LOG_DEFAULT, "%{public}s", line);
+#else
+    std::fprintf(stderr, "%s\n", line);
+#endif
+}
+}
 
 SyncHttpClient::Response AccountRequest(const std::string& path, const std::string& body,
                                         const std::string& session) {
@@ -14,8 +46,10 @@ SyncHttpClient::Response AccountRequest(const std::string& path, const std::stri
         {"Content-Type", github ? "application/x-www-form-urlencoded" : "application/json"}
     };
     if (!session.empty()) headers["Authorization"] = "Bearer " + session;
-#ifdef __APPLE__
-    // The bundled OpenSSL has no macOS trust store. System curl uses native roots.
+    static const auto initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
+    if (initialized != CURLE_OK) return {};
+    // OAuth poll consumes its result. Only these two idempotent reads may be replayed.
+    const bool retryable = body.empty() && (path == "/api/v1/me" || path == "/api/v1/iap/account");
     SyncHttpClient::Response response;
     CURL* curl = curl_easy_init();
     if (!curl) return response;
@@ -24,7 +58,8 @@ SyncHttpClient::Response AccountRequest(const std::string& path, const std::stri
         list = curl_slist_append(list, (name + ": " + value).c_str());
     curl_easy_setopt(curl, CURLOPT_URL, (origin + path).c_str());
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, list);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 20L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, retryable ? 9L : 20L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     if (!body.empty()) curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response.body);
@@ -33,14 +68,26 @@ SyncHttpClient::Response AccountRequest(const std::string& path, const std::stri
             static_cast<std::string*>(target)->append(data, size * count);
             return size * count;
         });
-    long status = 0;
-    if (curl_easy_perform(curl) == CURLE_OK)
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
-    response.status = static_cast<int>(status);
+    for (int attempt = 1; ; ++attempt) {
+        response.body.clear();
+        long status = 0;
+        const auto code = curl_easy_perform(curl);
+        if (code == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+        if (code != CURLE_OK || status >= 400) LogFailure(curl, path, attempt, code, status);
+        if (attempt == 1 && retryable && Transient(code, status)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            curl_easy_setopt(curl, CURLOPT_FRESH_CONNECT, 1L);
+            curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, static_cast<long>(CURL_HTTP_VERSION_1_1));
+            continue;
+        }
+        response.status = static_cast<int>(status);
+        if (code != CURLE_OK) {
+            response.body.clear();
+            response.error = code == CURLE_OPERATION_TIMEDOUT ? "timeout" : curl_easy_strerror(code);
+        }
+        break;
+    }
     curl_easy_cleanup(curl);
     curl_slist_free_all(list);
     return response;
-#else
-    return SyncHttpClient(origin).Request(body.empty() ? "GET" : "POST", path, headers, body);
-#endif
 }

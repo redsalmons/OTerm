@@ -5,6 +5,39 @@
 
 ## 本地沙盒测试版
 
+### StoreKit 交易恢复与测试隔离
+
+Build 7 起使用非消耗型商品 `com.oceanterm.pro.lifetime`（Apple ID `6850576886`）。
+Worker 的 `APPLE_PRODUCT_ID` 必须与客户端一致。旧消耗型商品 `com.oceanterm.pro`
+不能用于永久授权或恢复购买。
+
+TestFlight 内购运行在 Sandbox，不是 Production。测试商品时使用
+`OTERM_SANDBOX_BUNDLE_ID=com.oceanterm.app ./package_macos_appstore.sh sandbox`。
+沙盒激活需要同时完成以下部署，未配置时默认拒绝，不会签发正式许可证：
+
+1. 在独立的 D1 数据库依次应用 `cfserver/schema.sql`、`cfserver/sandbox.sql`。
+   在 Worker 配置中将此库绑定为 `SANDBOX_DB`，绝不能与 `DB` 指向同一数据库。
+2. 更新 oterm-licserver，设置 `APPLE_SANDBOX_TESTING=1`。保留 Apple 根证书、
+   Bundle ID、App Apple ID 验证。部署新版 Worker，并配置 App Store Server Notifications V2
+   沙盒通知到 `/api/v1/webhook/apple`。
+3. 测试票据从首次验证起有效 24 小时，仅保存在 Mac 客户端内存中，不进入正式签发队列。
+   过期后同一交易不会自动续期；重测需在 Apple 沙盒清除购买记录再购买。
+   测试同步仅限账号服务器，离开测试空间后再使用正式同步。
+4. 测试购买后关闭面板、重启、断网重试、等待批准、切换账号及退款。旧版本已完成的
+   非消耗型交易可用原 Apple ID 和原 OTerm 账号点击“恢复购买”，无需重复付款。
+
+在 Apple Silicon Mac 上运行离线购买状态机测试（模拟 StoreKit、HTTP 和本地授权）：
+
+```sh
+wx="$PWD/vcpkg_installed/arm64-osx/tools/wxwidgets/wx-config"
+clang++ -std=c++20 -DOTERM_APPLE_IAP=1 -DOTERM_APPLE_PRODUCT_ID='"test.pro"' \
+  -Isrc -Ivcpkg_installed/arm64-osx/include $("$wx" --cxxflags) \
+  src/IapPurchase.cpp tests/macos/IapProbe.cpp $("$wx" --libs base) \
+  -o build_sandbox_arm64/IapProbe && build_sandbox_arm64/IapProbe
+```
+
+### 仅测试 App Sandbox 权限
+
 在已配置 `build_mac`、`build_x86` 和两套 vcpkg 依赖的 Mac 上运行：
 
 ```sh

@@ -1,4 +1,7 @@
 #include "SyncCloud.h"
+#ifdef OTERM_APPLE_IAP
+#include "../License.h"
+#endif
 #include <nlohmann/json.hpp>
 
 using json = nlohmann::json;
@@ -10,6 +13,13 @@ SyncCloud::SyncCloud(const std::string& serverUrl, const std::string& ns,
 std::map<std::string, std::string> SyncCloud::AuthHeaders() const {
     std::map<std::string, std::string> h{{"X-OT-Secret", m_secret}};
     if (!m_license.empty()) h["X-OT-License"] = m_license;
+#ifdef OTERM_APPLE_IAP
+    // An expired test space must never fall back to the production database.
+    if (m_license == "SB-") {
+        auto ticket = License::Instance().SandboxTicket();
+        if (!ticket.empty()) h["X-OT-License"] = ticket;
+    }
+#endif
     return h;
 }
 
@@ -68,7 +78,7 @@ bool SyncCloud::ClaimPairCode(const std::string& code, std::string& payloadOut) 
     std::lock_guard<std::mutex> lk(m_mtx);
     json req = {{"code", code}};
     // /api/v1/claim is outside the namespace; secret is not required
-    auto resp = m_http.Request("POST", "/api/v1/claim", {}, req.dump());
+    auto resp = m_http.Request("POST", "/api/v1/claim", AuthHeaders(), req.dump());
     m_lastStatus = resp.status;
     m_lastError = resp.error;
     if (resp.status < 200 || resp.status >= 300) return false;

@@ -1,6 +1,9 @@
 #include "AppWindow.h"
 #include "GlobalConfig.h"
 #include "TranslationHelper.h"
+#ifdef OTERM_APPLE_IAP
+#include "IapPurchase.h"
+#endif
 #include <iostream>
 #include <openssl/rand.h>
 #include <wx/simplebook.h>
@@ -255,6 +258,9 @@ bool MyApp::OnInit() {
             GlobalConfig::SaveSettings();
         }
 
+#ifdef OTERM_APPLE_IAP
+        Iap::Initialize();
+#endif
         // Config sync: load local state and kick the background engine.
         // Remote-merged devices surface through the existing update event.
         SyncState::Instance().Load();
@@ -340,6 +346,9 @@ int MyApp::OnRun() {
 }
 
 int MyApp::OnExit() {
+#ifdef OTERM_APPLE_IAP
+    Iap::Shutdown();
+#endif
 #ifdef __APPLE__
     AsynchronousSFTPTask::CleanAllActiveTasks();
     MacFolderAccess::Shutdown();

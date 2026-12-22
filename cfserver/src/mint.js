@@ -39,18 +39,23 @@ async function mintOne(env, job) {
   if (!lic) return false;
   const encrypted = await seal(env, `license:${lic.lidHash}`, result.key);
   const now = Math.floor(Date.now() / 1000);
-  await env.DB.batch([
+  // A refund can arrive while waiting for the remote signer. Only a still
+  // pending job can publish the returned key, in the same D1 transaction.
+  const [, , completed] = await env.DB.batch([
     env.DB.prepare(
-      "INSERT OR IGNORE INTO licenses (lid_hash, account_id, key, minted_at) VALUES (?,?,?,?)"
-    ).bind(lic.lidHash, job.account_id, encrypted, lic.issuedDays),
+      `INSERT OR IGNORE INTO licenses (lid_hash, account_id, key, minted_at)
+       SELECT ?,?,?,? FROM mint_queue WHERE id=? AND status='pending'`
+    ).bind(lic.lidHash, job.account_id, encrypted, lic.issuedDays, job.id),
     env.DB.prepare(
-      "UPDATE users SET key_lid_hash = ? WHERE account_id = ? AND key_lid_hash IS NULL"
-    ).bind(lic.lidHash, job.account_id),
+      `UPDATE users SET key_lid_hash = ? WHERE account_id = ?
+       AND (key_lid_hash IS NULL OR key_lid_hash IN (SELECT lid_hash FROM revoked_licenses))
+       AND EXISTS (SELECT 1 FROM mint_queue WHERE id=? AND status='pending')`
+    ).bind(lic.lidHash, job.account_id, job.id),
     env.DB.prepare(
-      "UPDATE mint_queue SET status='done', done_at=? WHERE id=?"
-    ).bind(now, job.id),
+      "UPDATE mint_queue SET status='done', done_at=? WHERE id=? AND status='pending'"
+    ).bind(now, job.id)
   ]);
-  return true;
+  return !!completed.meta.changes;
 }
 
 /**

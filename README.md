@@ -26,7 +26,7 @@ A modern terminal emulator application built with wxWidgets and libvterm, design
 
 ```bash
 # Install dependencies using vcpkg
-vcpkg install wxwidgets:x64-windows
+vcpkg install wxwidgets:x64-windows "curl[core,ssl]:x64-windows"
 
 # Build the project
 mkdir build
@@ -37,9 +37,12 @@ cmake --build . --config Release
 
 ### Linux
 
+Session persistence uses the desktop keyring when wxWidgets supports `wxSecretStore`.
+Without it the session stays in memory; no plaintext token is written.
+
 ```bash
 # Install dependencies
-sudo apt-get install libwxgtk3.2-dev libgtk-3-dev libvterm-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core fonts-noto-cjk cmake build-essential
+sudo apt-get install libcurl4-openssl-dev libwxgtk3.2-dev libgtk-3-dev libvterm-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core fonts-noto-cjk cmake build-essential
 
 # Build the project
 mkdir build

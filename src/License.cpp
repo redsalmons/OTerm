@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <thread>
 #include <cctype>
+#include <ctime>
 
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -114,9 +115,9 @@ void License::Load() {
     m_info = info;
 }
 
-bool License::Persist() const {
+bool License::Persist(const std::string& key, const std::string& account) const {
     std::string path = LicensePath();
-    if (!GlobalConfig::WriteFileAtomic(path, m_key + "\n" + m_account)) return false;
+    if (!GlobalConfig::WriteFileAtomic(path, key + "\n" + account)) return false;
 #ifndef _WIN32
     chmod(path.c_str(), 0600);
 #endif
@@ -128,10 +129,35 @@ std::string License::Key() const {
     return m_key;
 }
 
-bool License::Pro() const {
+License::Access License::GetAccess() const {
     std::lock_guard<std::mutex> lk(m_mtx);
-    return m_info.valid;
+    if (m_info.valid) return {Entitlement::Pro};
+#ifdef OTERM_APPLE_IAP
+    if (m_sandboxExpiry > std::time(nullptr)) return {Entitlement::SandboxPro, m_sandboxExpiry};
+#endif
+    return {Entitlement::Free};
 }
+
+bool License::Pro() const {
+    return GetAccess().type != Entitlement::Free;
+}
+
+#ifdef OTERM_APPLE_IAP
+// Never persist a test grant or expose it as an issuer-signed Key().
+bool License::SetSandbox(const std::string& ticket, int64_t expires) {
+    std::lock_guard<std::mutex> lk(m_mtx);
+    if (!ticket.empty() && (ticket.size() != 67 || ticket.rfind("SB-", 0) != 0 ||
+                            expires <= std::time(nullptr))) return false;
+    m_sandboxTicket = ticket;
+    m_sandboxExpiry = ticket.empty() ? 0 : expires;
+    return true;
+}
+
+std::string License::SandboxTicket() const {
+    std::lock_guard<std::mutex> lk(m_mtx);
+    return !m_info.valid && m_sandboxExpiry > std::time(nullptr) ? m_sandboxTicket : "";
+}
+#endif
 
 License::Info License::GetInfo() const {
     std::lock_guard<std::mutex> lk(m_mtx);
@@ -185,16 +211,17 @@ bool License::Set(const std::string& key, const std::string& account,
     }
     {
         std::lock_guard<std::mutex> lk(m_mtx);
+        // A retry must not mistake a failed disk write for delivered content.
+        if (!Persist(trimmed, info.bound ? account : "")) {
+            errOut = "cannot store license";
+            return false;
+        }
         m_key = trimmed;
         m_account = info.bound ? account : "";
         m_token = token;
         m_info = info;
         m_activated = false;
         m_lastError.clear();
-    }
-    if (!Persist()) {
-        errOut = "cannot store license";
-        return false;
     }
     std::thread([this] { TryActivate(); }).detach();
     return true;

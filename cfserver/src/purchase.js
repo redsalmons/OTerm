@@ -1,4 +1,4 @@
-import { hmac, now } from "./security.js";
+import { hmac, now, sha256Hex } from "./security.js";
 import { drainMintQueue, revokeLicense, signerCall } from "./mint.js";
 
 // Access credentials must never follow a redirect or a client-supplied URL.
@@ -36,9 +36,36 @@ async function record(env, provider, transaction, accountToken, accountId) {
       .bind(provider, transaction)
   ]);
   if (existing.results[0].account_id !== owner.account_id) return error("transaction_bound", 409);
+  if (provider === "apple" && await env.DB.prepare(
+    "SELECT 1 FROM mint_queue WHERE order_id=? AND status='refunded'"
+  ).bind(`apple:${transaction}`).first()) return error("purchase_revoked", 403);
   // Best-effort mint now; failures stay pending for the cron retry.
   await drainMintQueue(env);
   return reply({ accepted: true, duplicate: !insert.meta.changes });
+}
+
+// Sandbox grants never enter purchases (which triggers permanent issuance).
+// A replay can recover an existing ticket, not extend its lifetime.
+async function sandboxGrant(env, tx, user) {
+  if (!env.SANDBOX_DB) return error("sandbox_disabled", 403);
+  const owner = await env.DB.prepare("SELECT account_id FROM purchase_accounts WHERE account_token=?")
+    .bind(tx.appAccountToken.toLowerCase()).first();
+  if (owner?.account_id !== user.account_id) return error("account_mismatch", 403);
+  const id = tx.originalTransactionId;
+  const account = await sha256Hex(user.account_id);
+  const ticket = "SB-" + await hmac(env.STORAGE_KEY, `sandbox:${account}:${id}`);
+  const hash = await sha256Hex(ticket);
+  const db = env.SANDBOX_DB;
+  const [, found] = await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO sandbox_grants
+      (transaction_id,account_hash,ticket_hash,expires_at) VALUES (?,?,?,?)`)
+      .bind(id, account, hash, now() + 86400),
+    db.prepare("SELECT * FROM sandbox_grants WHERE transaction_id=?").bind(id)
+  ]);
+  const grant = found.results[0];
+  if (grant.revoked || grant.expires_at <= now()) return error("sandbox_expired", 403);
+  if (grant.account_hash !== account || grant.ticket_hash !== hash) return error("transaction_bound", 409);
+  return reply({ accepted: true, environment: "Sandbox", ticket, expires_at: grant.expires_at });
 }
 
 async function apple(env, request, user) {
@@ -55,16 +82,18 @@ async function apple(env, request, user) {
       "CF-Access-Client-Id": env.SIGNER_ACCESS_ID,
       "CF-Access-Client-Secret": env.SIGNER_ACCESS_SECRET
     },
-    body: JSON.stringify({ signedTransaction: body.signedTransaction })
+    body: JSON.stringify({ signedTransaction: body.signedTransaction, allowSandbox: !!env.SANDBOX_DB })
   }).catch(() => null);
   if (!result) return error("signer_unavailable", 503);
   if (result.status !== 200) return error("iap_unverified", result.status === 403 ? 403 : 503);
   const tx = await result.json().catch(() => null);
   if (!tx || typeof tx.appAccountToken !== "string") return error("iap_unverified", 503);
-  if (tx.environment !== "Production" || tx.productId !== env.APPLE_PRODUCT_ID ||
+  if (tx.productId !== env.APPLE_PRODUCT_ID ||
       tx.type !== "Non-Consumable" || tx.revocationDate != null || !tx.appAccountToken ||
       typeof tx.originalTransactionId !== "string" || !/^\d+$/.test(tx.originalTransactionId))
     return error("invalid_purchase", 403);
+  if (tx.environment === "Sandbox") return sandboxGrant(env, tx, user);
+  if (tx.environment !== "Production") return error("invalid_purchase", 403);
   return record(env, "apple", tx.originalTransactionId, tx.appAccountToken.toLowerCase(), user.account_id);
 }
 
@@ -160,20 +189,36 @@ async function appleNotification(env, request) {
   if (typeof body?.signedPayload !== "string" || body.signedPayload.length > 65536)
     return error("bad_payload", 400);
   const note = await signerCall(env, "/internal/apple-notification",
-    { signedPayload: body.signedPayload });
+    { signedPayload: body.signedPayload, allowSandbox: !!env.SANDBOX_DB });
   if (!note || typeof note.notificationType !== "string") return error("unverified", 403);
-  if (note.notificationType !== "REFUND") return reply({ ignored: true });
+  if (!["REFUND", "REVOKE"].includes(note.notificationType)) return reply({ ignored: true });
 
   const txId = typeof note.originalTransactionId === "string" &&
     /^\d+$/.test(note.originalTransactionId) ? note.originalTransactionId : null;
   if (!txId) return error("unverified", 403);
+  if (note.environment === "Sandbox") {
+    if (!env.SANDBOX_DB || note.productId !== env.APPLE_PRODUCT_ID) return error("unverified", 403);
+    await env.SANDBOX_DB.prepare(`INSERT INTO sandbox_grants(transaction_id,expires_at,revoked)
+      VALUES (?,0,1) ON CONFLICT(transaction_id) DO UPDATE SET revoked=1`).bind(txId).run();
+    return reply({ revoked: true });
+  }
+  // Pre-upgrade issuers only support Production and omit environment.
+  if (note.environment !== undefined && note.environment !== "Production") return error("unverified", 403);
   const purchase = await env.DB.prepare(
     "SELECT account_id FROM purchases WHERE provider='apple' AND transaction_id=?"
   ).bind(txId).first();
   if (!purchase) return reply({ ignored: true }); // not our transaction
-  const lic = await env.DB.prepare(
-    "SELECT lid_hash FROM licenses WHERE account_id=?"
-  ).bind(purchase.account_id).first();
+  const [active] = await env.DB.batch([
+    env.DB.prepare(`SELECT u.key_lid_hash AS lid_hash FROM users u
+      WHERE u.account_id=? AND u.key_lid_hash IS NOT NULL AND EXISTS (
+        SELECT 1 FROM mint_queue WHERE order_id=? AND status='done'
+      ) AND NOT EXISTS (
+        SELECT 1 FROM mint_queue WHERE account_id=u.account_id AND status='done' AND order_id<>?
+      )`).bind(purchase.account_id, `apple:${txId}`, `apple:${txId}`),
+    env.DB.prepare("UPDATE mint_queue SET status='refunded' WHERE order_id=?")
+      .bind(`apple:${txId}`)
+  ]);
+  const lic = active.results[0];
   if (lic) await revokeLicense(env, lic.lid_hash, `refund:${txId}`);
   return reply({ revoked: !!lic });
 }

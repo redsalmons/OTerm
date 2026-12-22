@@ -19,7 +19,7 @@ LICENSE_PUBKEY = "e40ef72ecc5bf6afd2feadfdd54e47c23849bc651784d9135967f0c530512d
 # enable /v1/auth/oauth provider=apple.
 # APPLE_CLIENT_ID = "com.oceanbit.oterm"
 # StoreKit product id verified in /v1/iap/verify.
-# APPLE_PRODUCT_ID = "oterm_pro_lifetime"
+# APPLE_PRODUCT_ID = "com.oceanterm.pro.lifetime"
 # PRIVATE_LOGIN = "1" enables password login for private-network accounts.
 # Creem checkout channel — secrets CREEM_API_KEY and CREEM_WEBHOOK_SECRET
 # are set via wrangler secret; defaults to https://api.creem.io.

@@ -6,6 +6,7 @@
 #include "../DeviceConfig.h"
 #include "../GlobalConfig.h"
 #include "../License.h"
+#include "../LicenseIssuer.h"
 
 #include <ctime>
 
@@ -102,13 +103,22 @@ std::vector<SyncMember> SyncEngine::PendingSnapshot() {
 
 // ---------- space lifecycle ----------
 
+static bool CanJoinServer([[maybe_unused]] const std::string& server, std::string& error) {
+#ifdef OTERM_APPLE_IAP
+    if (!License::Instance().SandboxTicket().empty() && server != kAccountOrigin) {
+        error = "Sandbox sync requires the OceanTerm account server.";
+        return false;
+    }
+#endif
+    if (License::Instance().Pro()) return true;
+    error = "pro license required";
+    return false;
+}
+
 bool SyncEngine::CreateSpace(const std::string& serverUrl, std::string& errOut) {
     // Space creation is a Pro capability: servers require the license
     // signature on the first write (cfserver/SPEC.md §1.1).
-    if (!License::Instance().Pro()) {
-        errOut = "pro license required";
-        return false;
-    }
+    if (!CanJoinServer(serverUrl, errOut)) return false;
     auto& st = SyncState::Instance();
     st.Load();
     if (!st.EnsureIdentity()) {
@@ -147,10 +157,7 @@ bool SyncEngine::CreateSpace(const std::string& serverUrl, std::string& errOut) 
 bool SyncEngine::JoinSpace(const std::string& serverUrl,
                            const std::string& code, std::string& errOut) {
     // Same Pro gate as CreateSpace: member writes are license-signed too.
-    if (!License::Instance().Pro()) {
-        errOut = "pro license required";
-        return false;
-    }
+    if (!CanJoinServer(serverUrl, errOut)) return false;
     auto& st = SyncState::Instance();
     st.Load();
     if (!st.EnsureIdentity()) {
@@ -158,7 +165,11 @@ bool SyncEngine::JoinSpace(const std::string& serverUrl,
         return false;
     }
     // Claim first — we don't know ns/secret yet
-    SyncCloud claim(serverUrl, "", "");
+    std::string ticket;
+#ifdef OTERM_APPLE_IAP
+    ticket = License::Instance().SandboxTicket();
+#endif
+    SyncCloud claim(serverUrl, "", "", ticket);
     std::string payload;
     if (!claim.ClaimPairCode(code, payload)) {
         errOut = claim.LastHttpStatus() == 404 ? "invalid code" : "network error";
@@ -224,9 +235,16 @@ bool SyncEngine::EnsureStore() {
     auto& st = SyncState::Instance();
     if (!st.Joined()) return false;
     std::lock_guard<std::mutex> lk(m_storeMtx);
+    if (st.Sandbox()) {
+#ifdef OTERM_APPLE_IAP
+        if (st.Server() != kAccountOrigin || License::Instance().SandboxTicket().empty()) return false;
+#else
+        return false;
+#endif
+    }
     if (!m_store) {
         m_store = std::make_unique<SyncCloud>(st.Server(), st.Ns(), st.Secret(),
-                                            License::Instance().Key());
+                                            st.Sandbox() ? "SB-" : License::Instance().Key());
     }
     return true;
 }

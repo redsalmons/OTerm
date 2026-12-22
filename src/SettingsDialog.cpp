@@ -8,6 +8,7 @@
 #include "sync/SyncState.h"
 #include "CryptoUtils.h"
 #include "License.h"
+#include "LicenseIssuer.h"
 #include <wx/busyinfo.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
@@ -205,7 +206,11 @@ void SettingsDialog::UpdateThemePreview() {
 // Sync tab
 // -------------------------------------------------------------
 
+#ifdef OTERM_APPLE_IAP
+static const char* kDefaultSyncServer = kAccountOrigin;
+#else
 static const char* kDefaultSyncServer = "https://oterm-sync.workers.dev";
+#endif
 
 wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
     auto& st = SyncState::Instance();

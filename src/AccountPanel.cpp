@@ -1,6 +1,6 @@
 #include "AccountPanel.h"
 #include "AccountHttp.h"
-#include "DeviceConfig.h"
+#include "AccountCache.h"
 #include "License.h"
 #include "LicenseIssuer.h"
 #include "TranslationHelper.h"
@@ -13,9 +13,11 @@
 #include <wx/weakref.h>
 #include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <future>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #ifndef OTERM_APPLE_PRODUCT_ID
 #define OTERM_APPLE_PRODUCT_ID ""
@@ -25,57 +27,143 @@ namespace {
 using json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 using Response = SyncHttpClient::Response;
-const std::string vaultKey = std::string("account:") + kAccountOrigin;
 std::string session, accountLid;
+wxString accountName;
 
 wxString tr(const char* text) { return TranslationHelper::Tr(text); }
 
 class AccountPanel final : public wxPanel {
+    using Entitlement = License::Entitlement;
+    inline static std::vector<AccountPanel*> panels;
     wxTimer timer{this};
+    wxTimer expiryTimer{this};
+    wxTimer reconnect{this};
+    bool refreshing = false;
+    bool manualRefresh = false;
+    wxBoxSizer* marketing;
+    wxStaticText* activeTitle;
     wxStaticText* status;
     wxButton *github, *apple, *purchase, *refresh, *logout, *cancel;
     std::future<Response> pending;
     std::function<void(const json&)> success;
 #ifdef OTERM_APPLE_IAP
-    std::future<IapResult> iapPending;
-    std::function<void(const IapResult&)> iapDone;
+    wxButton* restore;
+    wxTimer priceTimer{this};
+    std::future<IapResult> price;
+    static void OnPurchase(Iap::State state) {
+        if (session.empty()) return;
+        if (state.refresh) {
+            auto& license = License::Instance();
+            if (license.GetAccess().type == Entitlement::Pro)
+                accountLid = license.GetInfo().lid;
+            UpdatePanels();
+            if (accountName.empty() && !panels.empty()) panels.front()->Profile();
+            return;
+        }
+        for (auto* panel : panels) {
+            if (state.sessionExpired) panel->Profile();
+            else {
+                if (panel->refreshing) panel->StopRequest();
+                panel->ShowState(tr(state.message), state.busy);
+            }
+        }
+    }
 #endif
     std::string webState;
     const char* webPollPath = "";
     Clock::time_point deadline;
     bool appleEnabled = false;
     bool iapEnabled = false;
-    bool isPro = false;
-    bool loaded = false;
+    bool active = false;
+
+    static void UpdatePanels(const wxString& notice = {}) {
+        // Discard stale /me snapshots before displaying a new entitlement.
+        for (auto* panel : panels) panel->Idle(notice);
+    }
+
+    wxString AccountSummary(const License::Access& access) {
+        wxString summary = accountName;
+        if (summary.empty() && !session.empty()) summary = tr("Signed in");
+        if (access.type != Entitlement::Free && !summary.empty()) summary += "\n";
+        if (access.type == Entitlement::SandboxPro) {
+            const auto remaining = access.expiresAt - std::time(nullptr);
+            expiryTimer.StartOnce(static_cast<int>(std::clamp<int64_t>(remaining, 1, 86400) * 1000));
+            const wxDateTime expiry(static_cast<time_t>(access.expiresAt));
+            summary += tr("Sandbox test license") + "\n" +
+                       tr("Valid until:") + " " + expiry.Format("%Y-%m-%d %H:%M");
+        } else if (access.type == Entitlement::Pro) {
+            summary += tr("Perpetual license") + "\n" +
+                       tr("Future Pro updates are included.");
+        } else if (!accountName.empty()) {
+            summary += "  /  " + tr("Free");
+        }
+        return summary;
+    }
 
     void ShowState(const wxString& message, bool busy = false) {
-        status->SetLabelText(message);
-        status->Wrap(600);
+        const auto access = License::Instance().GetAccess();
+        const bool wasActive = active;
+        active = access.type != Entitlement::Free;
+        marketing->ShowItems(!active);
+        activeTitle->Show(active);
+        expiryTimer.Stop();
+        wxString text = message;
+        if (!busy && (active || !session.empty())) {
+            text = AccountSummary(access);
+            if (!message.empty()) {
+                if (!text.empty()) text += "\n";
+                text += message;
+            }
+        }
+        const int width = active ? 360 : 600;
+        status->SetMinSize(wxSize(width, -1));
+        status->SetLabelText(text);
+        status->Wrap(width);
         bool login = session.empty() && !busy;
         github->Show(login);
         github->Enable(*kAccountOrigin);
         apple->Show(login && appleEnabled);
-        purchase->Show(!session.empty() && !busy && !isPro && iapEnabled);
+        bool offer = !session.empty() && !busy && !active && iapEnabled;
+#ifdef OTERM_APPLE_IAP
+        restore->Show(offer);
+        offer = offer && !Iap::Current().awaitingDelivery;
+#endif
+        purchase->Show(offer);
+        purchase->Enable(offer);
         refresh->Show(!session.empty() && !busy);
+        refresh->Enable(!refreshing);
+        refresh->SetLabelText(tr(manualRefresh ? "Refreshing..." : "refresh"));
         logout->Show(!session.empty() && !busy);
         cancel->Show(busy && session.empty());
+        InvalidateBestSize();
         Layout();
-        // Content height changes with state; grow the hosting dialog
-        // if needed, never shrink a size the user chose.
         if (auto* dlg = wxDynamicCast(GetParent(), wxDialog)) {
-            const wxSize need = dlg->GetBestSize(), cur = dlg->GetSize();
-            if (need.x > cur.x || need.y > cur.y) {
+            dlg->SetTitle(active ? wxString("OceanTerm Pro") : tr("upgradeToPro"));
+            if (!dlg->GetSizer()) return; // The host fits the panel after construction.
+            dlg->SetMinSize(wxDefaultSize);
+            const wxSize need = dlg->GetSizer()->ComputeFittingWindowSize(dlg), cur = dlg->GetSize();
+            dlg->SetMinSize(need);
+            if (wasActive != active) {
+                dlg->SetSize(need);
+                dlg->CentreOnParent();
+            } else if (need.x > cur.x || need.y > cur.y) {
                 dlg->SetSize(std::max(need.x, cur.x), std::max(need.y, cur.y));
-                dlg->SetMinSize(dlg->GetSize());
             }
+            dlg->Layout();
         }
     }
 
-    void Idle(const wxString& message) {
+    void StopRequest() {
         timer.Stop();
+        reconnect.Stop();
+        refreshing = manualRefresh = false;
         pending = {};
         success = {};
         webState.clear();
+    }
+
+    void Idle(const wxString& message) {
+        StopRequest();
         ShowState(message);
     }
 
@@ -92,28 +180,20 @@ class AccountPanel final : public wxPanel {
     }
 
     void Tick() {
-#ifdef OTERM_APPLE_IAP
-        if (iapPending.valid()) {
-            if (iapPending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-            auto result = iapPending.get();
-            iapPending = {};
-            auto done = std::move(iapDone);
-            iapDone = {};
-            done(result);
-            return;
-        }
-#endif
         if (!pending.valid()) return Poll();
         if (pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         timer.Stop();
         try {
             auto result = pending.get();
             if (result.status == 401 && !session.empty()) {
-                session.clear();
-                DeviceConfig::DeleteCredential(vaultKey);
-                return Idle(tr("Session expired. Sign in again."));
+                return ResetSession(tr("Session expired. Sign in again."));
             }
-            if (result.status != 200) return Idle(tr("Account request failed. Please retry."));
+            if (result.status != 200) {
+                const bool retry = refreshing && (!result.status || result.status >= 500);
+                Idle(tr(AccountFailure(result)));
+                if (retry) reconnect.StartOnce(60000);
+                return;
+            }
             auto done = std::move(success);
             done(json::parse(result.body));
         } catch (const std::exception&) {
@@ -143,8 +223,7 @@ class AccountPanel final : public wxPanel {
             auto token = data.at("token").get<std::string>();
             if (token.size() != 64 || token.find_first_not_of("0123456789abcdef") != std::string::npos)
                 return Idle(tr("Invalid account response."));
-            session = token;
-            Profile();
+            SignedIn(token);
         });
     }
 
@@ -159,14 +238,32 @@ class AccountPanel final : public wxPanel {
                 auto token = data.at("token").get<std::string>();
                 if (token.size() != 64 || token.find_first_not_of("0123456789abcdef") != std::string::npos)
                     return Idle(tr("Invalid account response."));
-                session = token;
-                Profile();
+                SignedIn(token);
             });
     }
 
 
-    void Profile() {
-        ShowState(tr("Loading account..."), true);
+    void SignedIn(const std::string& token) {
+        session = token;
+        accountName.clear();
+        accountLid.clear();
+        AccountCache{session, {}, {}}.Save();
+        UpdatePanels();
+#ifdef OTERM_APPLE_IAP
+        Iap::SetSession(session);
+#endif
+        Profile();
+    }
+
+    void Profile(bool manual = false) {
+        if (refreshing || session.empty()) return;
+#ifdef OTERM_APPLE_IAP
+        if (Iap::Current().busy) return ShowState(tr(Iap::Current().message), true);
+#endif
+        reconnect.Stop();
+        refreshing = true;
+        manualRefresh = manual;
+        ShowState({});
         Request("/api/v1/me", "", [this](const json& data) {
             // Providers may not return an email at all; fall back to the
             // stable account id ("github:12345", "apple:...").
@@ -174,10 +271,9 @@ class AccountPanel final : public wxPanel {
             auto name = emailField.is_string()
                 ? emailField.get<std::string>()
                 : data.at("id").get<std::string>();
-            auto email = wxString::FromUTF8(name);
+            accountName = wxString::FromUTF8(name);
             auto& license = License::Instance();
-            isPro = data.at("pro").get<bool>();
-            if (isPro) {
+            if (data.at("pro").get<bool>()) {
                 auto key = data.at("key").get<std::string>();
                 std::string error;
                 if (key != license.Key()) {
@@ -186,20 +282,25 @@ class AccountPanel final : public wxPanel {
                     if (!license.Set(key, data.at("id").get<std::string>(),
                                      session, error))
                         return Idle(tr("License activation failed."));
-                    accountLid = license.GetInfo().lid;
                 }
-                email += "\n" + tr("OTerm Pro is active on this account.");
+                accountLid = license.GetInfo().lid;
             } else {
                 ClearAccountLicense();
-                email += "  /  " + tr("Free");
             }
-#if defined(__APPLE__) || defined(_WIN32)
-            auto stored = session + ":" + accountLid;
-            if (DeviceConfig::LoadCredential(vaultKey) != stored &&
-                !DeviceConfig::StoreCredential(vaultKey, stored))
-                email += "\n" + tr("Session could not be saved.");
+            wxString notice;
+            const auto saved = AccountCache::Load();
+            if ((saved.token != session || saved.lid != accountLid || saved.name != name) &&
+                !AccountCache{session, accountLid, name}.Save())
+                notice = tr("Session could not be saved.");
+#ifdef OTERM_APPLE_IAP
+            Iap::SetSession(session);
 #endif
-            Idle(email);
+            UpdatePanels(notice);
+#ifdef OTERM_APPLE_IAP
+            const auto state = Iap::Current();
+            if (!state.sessionExpired && !state.refresh &&
+                (state.busy || (state.awaitingDelivery && !active))) OnPurchase(state);
+#endif
         }, true);
     }
 
@@ -210,36 +311,30 @@ class AccountPanel final : public wxPanel {
     }
 
     void Load() {
-        loaded = true;
+        panels.push_back(this);
+#ifdef OTERM_APPLE_IAP
+        Iap::Observe(OnPurchase);
+        price = Iap::Price();
+        priceTimer.Start(200);
+#endif
         if (session.empty()) {
-            auto stored = DeviceConfig::LoadCredential(vaultKey);
-            if (stored.find(':') == 64) {
-                session = stored.substr(0, 64);
-                accountLid = stored.substr(65);
-            }
+            const auto stored = AccountCache::Load();
+            session = stored.token;
+            accountLid = stored.lid;
+            accountName = wxString::FromUTF8(stored.name);
         }
+#ifdef OTERM_APPLE_IAP
+        Iap::SetSession(session);
+#endif
         if (!session.empty()) Profile();
+        else ShowState({});
     }
 
     void Buy() {
+        if (session.empty() || License::Instance().Pro()) return ShowState({});
+        StopRequest();
 #ifdef OTERM_APPLE_IAP
-        ShowState(tr("Preparing purchase..."), true);
-        Request("/api/v1/iap/account", "", [this](const json& data) {
-            ShowState(tr("Complete the purchase in the App Store sheet."), true);
-            iapPending = StartIapPurchase(OTERM_APPLE_PRODUCT_ID,
-                                          data.at("account_token").get<std::string>());
-            iapDone = [this](const IapResult& r) {
-                if (r.status == IapResult::Ok) {
-                    ShowState(tr("Verifying purchase..."), true);
-                    Request("/api/v1/iap/verify",
-                        json{{"signedTransaction", r.jws}}.dump(),
-                        [this](const json&) { Profile(); }, true);
-                } else if (r.status == IapResult::Cancelled) Idle(tr("Purchase cancelled."));
-                else if (r.status == IapResult::Pending) Idle(tr("Purchase pending approval."));
-                else if (r.status == IapResult::NoProduct) Idle(tr("Product unavailable."));
-                else Idle(tr("Purchase failed. Please retry."));
-            };
-        }, true);
+        Iap::Start(Iap::Action::Buy);
 #else
         ShowState(tr("Preparing checkout..."), true);
         Request("/api/v1/iap/checkout", "{}", [this](const json& data) {
@@ -249,17 +344,31 @@ class AccountPanel final : public wxPanel {
 #endif
     }
 
-    void SignOut() {
-        auto token = std::exchange(session, "");
-        DeviceConfig::DeleteCredential(vaultKey);
+    void ResetSession(const wxString& message) {
+        session.clear();
+        accountName.clear();
+#ifdef OTERM_APPLE_IAP
+        Iap::SetSession("");
+#endif
+        AccountCache::Clear();
         ClearAccountLicense();
-        Idle(tr("Signed out"));
+        UpdatePanels(message);
+    }
+
+    void SignOut() {
+        auto token = session;
+        ResetSession(tr("Signed out"));
         std::thread([token] { AccountRequest("/api/v1/auth/logout", "{}", token); }).detach();
     }
 
 public:
+    ~AccountPanel() override {
+        panels.erase(std::remove(panels.begin(), panels.end(), this), panels.end());
+    }
+
     explicit AccountPanel(wxWindow* parent) : wxPanel(parent) {
         auto layout = new wxBoxSizer(wxVERTICAL);
+        marketing = new wxBoxSizer(wxVERTICAL);
         // One label per line keeps each msgid a single line of text.
         // Bullets live in their own sizer: the block is centered while
         // each line stays left-aligned.
@@ -276,7 +385,7 @@ public:
         title->SetFont(title->GetFont().Scaled(1.1).Bold());
         title->Wrap(600);
         layout->AddStretchSpacer(1);
-        layout->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
+        marketing->Add(title, 0, wxLEFT | wxRIGHT | wxTOP | wxALIGN_CENTER, 12);
         line("• Perpetual license — one-time purchase, lifetime use.", 6);
         line("• End-to-end encrypted (E2EE) cloud sync.");
         line("• Cross-platform: macOS, Windows, Linux — one license, all devices.");
@@ -284,13 +393,17 @@ public:
         line("• Account-bound license — activates on sign-in; not transferable.");
         line("• Refund = license revocation; Free tier stays functional.");
         line("• Future Pro updates included free for license holders.");
-        layout->Add(bullets, 0, wxTOP | wxALIGN_CENTER_HORIZONTAL, 4);
+        marketing->Add(bullets, 0, wxTOP | wxALIGN_CENTER_HORIZONTAL, 4);
+        layout->Add(marketing, 0, wxALIGN_CENTER);
+        activeTitle = new wxStaticText(this, wxID_ANY, tr("OceanTerm Pro is active"));
+        activeTitle->SetFont(activeTitle->GetFont().Scaled(1.2).Bold());
+        layout->Add(activeTitle, 0, wxALIGN_CENTER | wxALL, 16);
         status = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition,
                                   wxSize(600, -1), wxALIGN_CENTER_HORIZONTAL);
         status->Wrap(600);
         status->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
         // Keep the status block a fixed two text lines below the bullets.
-        layout->Add(0, status->GetCharHeight() * 2, 0);
+        marketing->Add(0, status->GetCharHeight() * 2, 0);
         layout->Add(status, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER, 0);
         layout->AddStretchSpacer(1);
         auto sep = new wxStaticLine(this);
@@ -325,22 +438,41 @@ public:
         });
         appleEnabled = *kAccountOrigin;
         purchase = button("Upgrade to Pro", [this] { Buy(); });
-        purchase->SetDefault();
 #ifdef OTERM_APPLE_IAP
-        iapEnabled = *kAccountOrigin && *OTERM_APPLE_PRODUCT_ID;
+        iapEnabled = *kAccountOrigin && sizeof(OTERM_APPLE_PRODUCT_ID) > 1;
+        restore = button("Restore Purchases", [] { Iap::Start(Iap::Action::Restore); });
+        Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+            if (price.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+            priceTimer.Stop();
+            auto value = price.get().jws;
+            if (!value.empty()) {
+                purchase->SetLabelText(tr("Upgrade to Pro") + " - " + wxString::FromUTF8(value));
+                purchase->SetMinSize(wxSize(std::max(FromDIP(240), purchase->GetBestSize().x), -1));
+                Layout();
+            }
+        }, priceTimer.GetId());
 #else
         iapEnabled = *kAccountOrigin;
 #endif
-        refresh = button("refresh", [this] { Profile(); });
+        refresh = button("refresh", [this] {
+#ifdef OTERM_APPLE_IAP
+            if (Iap::Current().awaitingDelivery) Iap::Start(Iap::Action::Recover);
+#endif
+            Profile(true);
+        });
         logout = button("Sign out", [this] { SignOut(); });
         cancel = button("cancel", [this] { Idle(tr("Signed out")); });
         SetSizer(layout);
-        Bind(wxEVT_TIMER, [this](wxTimerEvent&) { Tick(); });
-        Bind(wxEVT_SHOW, [this](wxShowEvent& e) {
-            if (e.IsShown() && !loaded && *kAccountOrigin) Load();
-            e.Skip();
-        });
-        ShowState(*kAccountOrigin ? wxString() : tr("Account service not configured."));
+        Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+            if (IsShownOnScreen() && !pending.valid()) Profile();
+        }, reconnect.GetId());
+        Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+            if (!session.empty()) ShowState({});
+        }, expiryTimer.GetId());
+        Bind(wxEVT_TIMER, [this](wxTimerEvent&) { Tick(); }, timer.GetId());
+        // ShowModal() can show the parent without sending wxEVT_SHOW to its children.
+        if (*kAccountOrigin) Load();
+        else ShowState(tr("Account service not configured."));
     }
 };
 }

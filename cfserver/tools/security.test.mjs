@@ -17,7 +17,8 @@ test("account and sync security on an isolated Worker and D1", async t => {
     LICENSE_PUBKEY: Buffer.from(ed25519.getPublicKey(seed)).toString("hex"),
     STORAGE_KEY: randomBytes(32).toString("hex"), PRIVATE_LOGIN: "1",
     ADMIN_TOKEN: "local-admin", EXPORT_TOKEN: "local-export",
-    APPLE_PRODUCT_ID: "pro", SIGNER_ACCESS_ID: "test-id", SIGNER_ACCESS_SECRET: "test-secret",
+    APPLE_PRODUCT_ID: "com.oceanterm.pro.lifetime", SIGNER_ACCESS_ID: "test-id", SIGNER_ACCESS_SECRET: "test-secret",
+    SIGNER_ADMIN_TOKEN: "mock-admin",
     APPLE_WEB_CLIENT_ID: "com.test.web", APPLE_TEAM_ID: "TEAM42", APPLE_KEY_ID: "KID42",
     APPLE_WEB_KEY: generateKeyPairSync("ec", { namedCurve: "P-256" })
       .privateKey.export({ format: "pem", type: "pkcs8" }),
@@ -27,10 +28,15 @@ test("account and sync security on an isolated Worker and D1", async t => {
   const script = await build({ entryPoints: ["src/index.js"], bundle: true, format: "esm", write: false });
   let token;
   let redirect = true;
+  let environment = "Production";
+  let productId = "com.oceanterm.pro.lifetime";
+  let productType = "Non-Consumable";
+  let appleId = "123";
+  let issuedKey;
   let creemRequest;
   let webIdToken;
   const mf = new Miniflare(convertV4MiniflareOptions({
-    modules: true, script: script.outputFiles[0].text, d1Databases: ["DB"], bindings,
+    modules: true, script: script.outputFiles[0].text, d1Databases: ["DB", "SANDBOX_DB"], bindings,
     compatibilityDate: "2025-01-01",
     outboundService: async request => {
       if (request.url === "https://appleid.apple.com/auth/keys")
@@ -50,22 +56,35 @@ test("account and sync security on an isolated Worker and D1", async t => {
         assert.match(form, /grant_type=authorization_code/);
         return Response.json({ id_token: webIdToken });
       }
+      if (request.url.endsWith("/admin/mint")) {
+        const job = await request.json();
+        return job.note === `apple:${appleId}` && issuedKey ? Response.json({ key: issuedKey }) :
+          new Response(null, { status: 503 });
+      }
+      if (request.url.endsWith("/admin/revoke")) return Response.json({ ok: true });
+      if (request.url.endsWith("/internal/apple-notification"))
+        return Response.json({ notificationType: "REFUND", originalTransactionId: appleId,
+          productId, environment });
       assert.equal(request.url, "https://oceanterm.freedomsalmon.com/internal/verify-iap");
       assert.equal(request.headers.get("CF-Access-Client-Id"), bindings.SIGNER_ACCESS_ID);
       assert.equal(request.headers.get("CF-Access-Client-Secret"), bindings.SIGNER_ACCESS_SECRET);
       assert.equal(request.headers.get("Authorization"), null);
       if (redirect) return Response.redirect("https://login.example.org/");
       return Response.json({
-        originalTransactionId: "123", appAccountToken: token, type: "Non-Consumable",
-        productId: "pro", environment: "Production"
+        originalTransactionId: appleId, appAccountToken: token, type: productType,
+        productId, environment
       });
     }
   }));
   t.after(() => mf.dispose());
   const db = await mf.getD1Database("DB");
+  const sandbox = await mf.getD1Database("SANDBOX_DB");
   const sql = readFileSync("schema.sql", "utf8").replace(/^--.*$/gm, "");
-  for (const statement of sql.split(/;\s*(?=CREATE|$)/).filter(s => s.trim()))
+  for (const statement of sql.split(/;\s*(?=CREATE|$)/).filter(s => s.trim())) {
     await db.prepare(statement).run();
+    await sandbox.prepare(statement).run();
+  }
+  await sandbox.prepare(readFileSync("sandbox.sql", "utf8")).run();
   const query = sql => db.prepare(sql).first();
   const call = async (path, body, headers = {}, status = 200) => {
     const res = await mf.dispatchFetch("https://worker.test" + path, {
@@ -167,8 +186,40 @@ test("account and sync security on an isolated Worker and D1", async t => {
   await call("/api/v1/iap/verify", tx, auth, 503);
   assert.equal((await query("SELECT COUNT(*) n FROM mint_queue")).n, 0);
   redirect = false;
+  productId = "com.oceanterm.pro";
+  assert.equal((await call("/api/v1/iap/verify", tx, auth, 403)).error, "invalid_purchase");
+  productId = "com.oceanterm.pro.lifetime";
+  productType = "Consumable";
+  assert.equal((await call("/api/v1/iap/verify", tx, auth, 403)).error, "invalid_purchase");
+  productType = "Non-Consumable";
+  environment = "Xcode";
+  await call("/api/v1/iap/verify", tx, auth, 403);
+  environment = "Sandbox";
+  await call("/api/v1/iap/verify", tx, other, 403);
+  const grant = await call("/api/v1/iap/verify", tx, auth);
+  assert.match(grant.ticket, /^SB-[a-f0-9]{64}$/);
+  assert.deepEqual(await call("/api/v1/iap/verify", tx, auth), grant);
+  assert.equal((await call("/api/v1/me", null, auth)).pro, false);
+  assert.equal((await query("SELECT COUNT(*) n FROM mint_queue")).n, 0);
+  const testHeaders = { "X-OT-Secret": secret, "X-OT-License": grant.ticket };
+  const testPair = { ns: "b".repeat(32), payload: "test" };
+  const testCode = await call("/api/v1/pair", testPair, testHeaders);
+  await call("/api/v1/claim", { code: testCode.code }, {}, 404);
+  assert.equal((await call("/api/v1/claim", { code: testCode.code }, testHeaders)).payload, "test");
+  assert.equal(await query("SELECT * FROM spaces WHERE ns='" + testPair.ns + "'"), null);
+  await sandbox.prepare("UPDATE sandbox_grants SET expires_at=0").run();
+  await call("/api/v1/pair", testPair, testHeaders, 403);
+  await call("/api/v1/iap/verify", tx, auth, 403);
+  await sandbox.prepare("UPDATE sandbox_grants SET expires_at=?").bind(grant.expires_at).run();
+  environment = "Production";
   await call("/api/v1/iap/verify", tx, auth);
   assert.equal((await call("/api/v1/iap/verify", tx, auth)).duplicate, true);
+  environment = "Sandbox";
+  await call("/api/v1/webhook/apple", { signedPayload: "mock" });
+  await call("/api/v1/pair", testPair, testHeaders, 403);
+  await call("/api/v1/iap/verify", tx, auth, 403);
+  assert.equal((await query("SELECT COUNT(*) n FROM mint_queue WHERE status='pending'")).n, 1);
+  environment = "Production";
   const second = await account("b@example.org");
   await call("/api/v1/iap/verify", tx, auth, 403);
   await call("/api/v1/iap/verify", tx, second, 409);
@@ -211,6 +262,22 @@ test("account and sync security on an isolated Worker and D1", async t => {
   assert.equal((await call("/api/v1/webhook/creem", ours,
     { "creem-signature": signEvent(ours) })).revoked, false); // mint still pending → no license yet
   assert.equal((await query("SELECT COUNT(*) n FROM mint_queue")).n, 2);
+  token = (await call("/api/v1/iap/account", null, auth)).account_token;
+  await call("/api/v1/webhook/apple", { signedPayload: "mock" });
+  assert.equal((await query("SELECT status FROM mint_queue WHERE order_id='apple:123'")).status, "refunded");
+  await call("/api/v1/iap/verify", tx, auth, 403);
+  appleId = "456";
+  issuedKey = execFileSync(process.execPath, ["tools/keygen.mjs", "mint", seed.toString("hex")],
+    { encoding: "utf8" }).match(/OT-[A-Z2-7-]+/)[0];
+  await call("/api/v1/iap/verify", tx, auth);
+  assert.equal((await call("/api/v1/me", null, auth)).key, issuedKey);
+  await call("/api/v1/webhook/apple", { signedPayload: "mock" });
+  assert.equal((await call("/api/v1/me", null, auth)).pro, false);
+  appleId = "789";
+  issuedKey = execFileSync(process.execPath, ["tools/keygen.mjs", "mint", seed.toString("hex")],
+    { encoding: "utf8" }).match(/OT-[A-Z2-7-]+/)[0];
+  await call("/api/v1/iap/verify", tx, auth);
+  assert.equal((await call("/api/v1/me", null, auth)).key, issuedKey);
   for (let i = 0; i < 6; ++i)
     await call("/api/v1/auth/login", { email: "c@example.org", password: "invalid" }, {}, i < 5 ? 401 : 429);
   for (let i = 0; i < 23; ++i)
