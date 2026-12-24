@@ -469,10 +469,70 @@ async function lazyCleanup(env) {
   }
 }
 
+/** Public informational page (landing, privacy). OAuth consent screens link here. */
+const page = (title, body) => new Response(
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+   <title>${title} — OceanTerm</title>
+   <body style="font-family:system-ui;max-width:42em;margin:4em auto;padding:0 1.5em;line-height:1.65;color:#222">
+   ${body}`,
+  { headers: { "Content-Type": "text/html; charset=utf-8" } });
+
+const PRIVACY_BODY = `<h1>OceanTerm Privacy Policy</h1>
+<p><em>Last updated: December 2026</em></p>
+<h2>What we collect</h2>
+<ul>
+<li><b>Account identity.</b> When you sign in with Apple, GitHub, Google, or
+Microsoft we store your email address (and a display name if the provider
+sends one) to identify your account. We do not receive your provider
+password.</li>
+<li><b>Devices and licenses.</b> Device names you register for activation,
+and the license/transaction records of purchases.</li>
+<li><b>Sync spaces.</b> Terminal-session data you choose to sync between
+your devices, plus the minimal metadata needed to route it.</li>
+</ul>
+<h2>What we do not do</h2>
+<p>We do not sell or share personal data with third parties, run ads, or
+track usage analytics. Provider sign-in pages are operated by Apple,
+GitHub, Google, and Microsoft under their own privacy policies.</p>
+<h2>Retention and deletion</h2>
+<p>You can deactivate devices and sign out at any time from the app.
+Request account deletion by opening an issue on our GitHub project.</p>
+<h2>Contact</h2>
+<p>github.com/redsalmons/OTerm — open an issue for privacy questions.</p>
+<hr>
+<h2>OceanTerm 隐私政策</h2>
+<p><em>更新日期：2026 年 12 月</em></p>
+<h2>我们收集什么</h2>
+<ul>
+<li><b>账号身份。</b>使用 Apple、GitHub、Google 或 Microsoft 登录时，
+我们存储你的邮箱（以及提供者返回的显示名）用于标识账号。
+我们不会获得你在提供者处的密码。</li>
+<li><b>设备与许可。</b>你为激活注册的设备名，以及购买产生的
+许可/交易记录。</li>
+<li><b>同步空间。</b>你选择跨设备同步的终端会话数据，以及路由所需的
+最少元数据。</li>
+</ul>
+<h2>我们不做什么</h2>
+<p>不出售或与第三方共享个人数据，不投放广告，不做使用行为分析。
+各家登录页面由 Apple、GitHub、Google、Microsoft 按其自身隐私政策运营。</p>
+<h2>留存与删除</h2>
+<p>可随时在应用内停用设备、退出登录。需要删除账号请在我们的
+GitHub 项目提交 issue。</p>
+<h2>联系我们</h2>
+<p>github.com/redsalmons/OTerm —— 隐私问题请提交 issue。</p>`;
+
 export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      // Public informational pages (OAuth consent screens link here).
+      if (request.method === "GET") {
+        if (url.pathname === "/") return page("Home",
+          `<h1>OceanTerm</h1><p>Terminal session sync across your devices.
+           <br>跨设备的终端会话同步。</p>
+           <p><a href="/privacy">Privacy Policy / 隐私政策</a></p>`);
+        if (url.pathname === "/privacy") return page("Privacy Policy", PRIVACY_BODY);
+      }
       // All endpoints live under /api/v1; anything else is not ours.
       const parts = url.pathname.split("/").filter(Boolean); // e.g. ["api","v1",ns,"obj",name]
       if (parts[0] !== "api" || parts[1] !== "v1") return fail("not_found", 404);
