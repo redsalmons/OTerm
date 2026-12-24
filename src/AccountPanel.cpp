@@ -436,11 +436,15 @@ public:
         layout->Add(sep, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 8);
         auto button = [&](const char* label, auto action,
                           const oterm::SignInIconSet* icon = nullptr) {
-            auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
+            wxString text = tr(label);
+#ifdef __WXMSW__
+            // wxMSW places the button bitmap at the left edge of the
+            // centered text block, so long labels reach underneath it.
+            // Reserve that space with leading blanks.
+            if (icon) text.Prepend("    ");
+#endif
+            auto b = new wxButton(this, wxID_ANY, text, wxDefaultPosition, wxSize(240, -1));
             if (icon) {
-                // wxMSW applies alignment/margins when the imagelist is
-                // attached — they must precede SetBitmap or the bitmap is
-                // centered over the label.
                 b->SetBitmapPosition(wxLEFT);
                 b->SetBitmapMargins(FromDIP(8), 0);
                 b->SetBitmap(SignInBitmap(*icon));
