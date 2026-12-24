@@ -438,9 +438,12 @@ public:
                           const oterm::SignInIconSet* icon = nullptr) {
             auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
             if (icon) {
-                b->SetBitmap(SignInBitmap(*icon));
+                // wxMSW applies alignment/margins when the imagelist is
+                // attached — they must precede SetBitmap or the bitmap is
+                // centered over the label.
                 b->SetBitmapPosition(wxLEFT);
-                b->SetBitmapMargins(FromDIP(6), 0);
+                b->SetBitmapMargins(FromDIP(8), 0);
+                b->SetBitmap(SignInBitmap(*icon));
             }
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
             layout->Add(b, 0, wxALIGN_CENTER | wxBOTTOM, 8);
