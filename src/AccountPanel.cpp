@@ -443,12 +443,15 @@ public:
             // Reserve that space with leading blanks.
             if (icon) text.Prepend("    ");
 #endif
-            auto b = new wxButton(this, wxID_ANY, text, wxDefaultPosition, wxSize(240, -1));
+            auto b = new wxButton(this, wxID_ANY, text, wxDefaultPosition, wxDefaultSize);
             if (icon) {
                 b->SetBitmapPosition(wxLEFT);
                 b->SetBitmapMargins(FromDIP(8), 0);
                 b->SetBitmap(SignInBitmap(*icon));
             }
+            // Grow with the label/icon (the host dialog refits via Fit),
+            // never smaller than the previous uniform width.
+            b->SetMinSize(wxSize(std::max(FromDIP(240), b->GetBestSize().x + FromDIP(16)), -1));
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
             layout->Add(b, 0, wxALIGN_CENTER | wxBOTTOM, 8);
             return b;
