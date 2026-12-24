@@ -584,6 +584,12 @@ msgstr "此账号已激活 OTerm Pro。"
 msgid "Sign in with GitHub"
 msgstr "使用 GitHub 登录"
 
+msgid "Sign in with Google"
+msgstr "使用 Google 登录"
+
+msgid "Sign in with Microsoft"
+msgstr "使用 Microsoft 登录"
+
 msgid "Sign in with Apple"
 msgstr "使用 Apple 登录"
 

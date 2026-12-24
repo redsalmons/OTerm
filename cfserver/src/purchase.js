@@ -171,11 +171,13 @@ async function creemWebhook(env, request) {
 export function iapDone() {
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
 <title>OTerm Pro</title><meta name="viewport" content="width=device-width">
+<meta http-equiv="refresh" content="1;url=oterm://oauth/done">
 <body style="font-family:system-ui;max-width:26em;margin:20vh auto;text-align:center">
 <h1>Payment complete / 支付完成</h1>
 <p>Your OTerm Pro license is being issued. Return to the app — it will
 activate automatically once the account shows Pro.</p>
 <p>授权正在签发，请回到 OTerm 客户端，账号显示 Pro 后自动生效。</p>
+<p><a href="oterm://oauth/done">Return to OTerm / 返回 OTerm</a></p>
 </body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 

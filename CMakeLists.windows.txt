@@ -70,6 +70,7 @@ add_executable(OceanTerm WIN32
     src/sync/SyncManifest.cpp
     src/sync/SyncMembers.cpp
     src/sync/SyncState.cpp
+    src/UrlScheme.cpp
 )
 
 # Add include directories

@@ -95,11 +95,28 @@ email. Email is optional contact metadata only.
 - `github`: `credential` is an access token. The Worker fetches `/user`
   and `/user/emails` from GitHub and keeps the primary address when
   verified.
+- `google`: `credential` is the OIDC `id_token` (JWT) minted by the
+  server-side code exchange in `/auth/google/callback`. JWKS at
+  `https://www.googleapis.com/oauth2/v3/certs`, `iss` must be
+  `https://accounts.google.com` or `accounts.google.com`, `aud` =
+  `GOOGLE_CLIENT_ID`. `email` is stored only when `email_verified` is
+  true.
+- `microsoft`: `credential` is the OIDC `id_token` (JWT) minted by the
+  server-side code exchange in `/auth/microsoft/callback`. JWKS at
+  `https://login.microsoftonline.com/{tid}/discovery/v2.0/keys` (tid from
+  the token's `tid` claim). The app registration is
+  **personal Microsoft accounts only**, so `tid` must equal the consumer
+  tenant `9188040d-6c67-4c5b-b112-36a304b66dad` and `iss` must equal
+  `https://login.microsoftonline.com/{tid}/v2.0`; `aud` =
+  `MICROSOFT_CLIENT_ID`. `subject` is the `oid` claim (globally unique
+  across tenants). `email` is stored only when present and containing
+  `@` — personal-account emails are not guaranteed verified, so they are
+  contact metadata like every other provider.
 
 Apply `schema.sql` before deployment. `oauth_identities` records the
-login source — provider + Apple `sub` / GitHub numeric ID → account_id.
-Identities are never linked by email: the same mailbox on two providers
-is two independent accounts.
+login source — provider + `sub`/`id`/`oid` → account_id. Identities are
+never linked by email: the same mailbox on two providers is two
+independent accounts.
 
 ### Desktop build
 
@@ -193,6 +210,52 @@ mac; also covers 3.1.3(b) cross-platform unlocking):
    Var: `GITHUB_CLIENT_ID` (OAuth App client id); secret
    `GITHUB_CLIENT_SECRET`. The callback URL must be registered on the
    OAuth App.
+5. Google and Microsoft sign-in reuse the identical web-flow shape on
+   all platforms — the browser flow, not a per-platform SDK:
+
+   ```
+   POST /api/v1/auth/{google|microsoft}/start    → {url, state}
+   browser → provider authorize page → our callback
+   GET|POST /api/v1/auth/{google|microsoft}/callback
+        server-side code exchange (client_secret never leaves Worker)
+        → OIDC id_token → shared verify → provisionAccount → session
+   GET /api/v1/auth/{google|microsoft}/poll?state= → {token, expires_at}
+   ```
+
+   | | google | microsoft |
+   |---|---|---|
+   | authorize | `accounts.google.com/o/oauth2/v2/auth` | `login.microsoftonline.com/consumers/oauth2/v2.0/authorize` |
+   | token | `oauth2.googleapis.com/token` | `login.microsoftonline.com/consumers/oauth2/v2.0/token` |
+   | scope | `openid email profile` | `openid email profile` |
+   | callback | `/api/v1/auth/google/callback` | `/api/v1/auth/microsoft/callback` |
+   | var | `GOOGLE_CLIENT_ID` | `MICROSOFT_CLIENT_ID` |
+   | secret | `GOOGLE_CLIENT_SECRET` | `MICROSOFT_CLIENT_SECRET` |
+
+   `apple`, `google` and `microsoft` all verify OIDC id_tokens; share one
+   `oidcVerify(env, token, {jwksUrl, issuers, audience})` helper — the
+   existing `appleVerify` generalizes to it (JWKS cache, `iss` allowlist,
+   `aud`, `exp`). `microsoft` extra check: `tid` must be the consumer
+   tenant GUID. Do not copy-paste three signature verifiers.
+
+   States reuse `web_auth` (10 min TTL, single-use) and each provider has
+   its own rate-limit bucket (`google-web`, `microsoft-web`, `…-poll`).
+
+   Every successful callback page (apple, github, google, microsoft)
+   auto-redirects to `oterm://oauth/done` so the browser bounces the user
+   back into the app. The URL carries no data — the session still arrives
+   only via `poll`. macOS declares the scheme in Info.plist
+   (`CFBundleURLTypes`); Windows self-registers `HKCU\Software\Classes\oterm`
+   and Linux writes `~/.local/share/applications/oterm.desktop` +
+   `xdg-mime`. Second-instance launches forward the URL to the running
+   instance (mailslot on Windows, abstract unix datagram on Linux) which
+   just raises the window. Unregistered → the page falls back to
+   "close this page" as before.
+
+   Provider availability is a client concern: the account panel shows
+   every configured provider button. Google is unreachable from mainland
+   China — that is a user-side limitation, the flow still fails safely
+   (browser shows the provider's own unreachable page; the poll simply
+   expires). Do not hide buttons by geo-IP heuristics on the server.
 
 **Rules keeping this compliant**: MAS build must offer the same
 content via IAP (it does — channel A) for outside-purchase unlock to be
@@ -333,7 +396,21 @@ mint_queue(id PK, order_id, account_id, status, created_at, done_at)  -- retry f
 ## Open items
 
 - Payment provider + webhook signature scheme (Paddle? LemonSqueezy?)
-- Apple/GitHub OAuth app registration + client IDs
+- OAuth app registration + client IDs:
+  - Apple — done (Services ID + web flow for non-MAS builds)
+  - GitHub — OAuth App, done
+  - Google — Cloud Console OAuth client (web application type), callback
+    `https://oterm-home.freedomsalmon.com/api/v1/auth/google/callback`;
+    OAuth consent screen verification required to lift the 100-user /
+    "unverified app" warning (scopes are non-sensitive: openid, email,
+    profile — no security assessment)
+  - Microsoft — Entra app registration, account type **personal
+    Microsoft accounts only**, callback
+    `https://oterm-home.freedomsalmon.com/api/v1/auth/microsoft/callback`;
+    no review process
+- Account linking: `oauth_identities` already maps N identities → one
+  account_id, so linking a second login method to an existing account is
+  a future UI feature, not a schema change
 - IAP price parity vs covering Apple's 15–30% cut
 - Caller client-cert CA + rotation procedure
 - `wrangler login` + first real deploy still pending

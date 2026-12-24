@@ -23,8 +23,11 @@ test("account and sync security on an isolated Worker and D1", async t => {
     APPLE_WEB_KEY: generateKeyPairSync("ec", { namedCurve: "P-256" })
       .privateKey.export({ format: "pem", type: "pkcs8" }),
     CREEM_API_KEY: "creem-test-key", CREEM_WEBHOOK_SECRET: "whsec",
-    CREEM_PRODUCT_ID: "prod_test", CREEM_API_BASE: "https://test-api.creem.io"
+    CREEM_PRODUCT_ID: "prod_test", CREEM_API_BASE: "https://test-api.creem.io",
+    GOOGLE_CLIENT_ID: "g-test.apps.example", GOOGLE_CLIENT_SECRET: "g-secret",
+    MICROSOFT_CLIENT_ID: "m-client-id", MICROSOFT_CLIENT_SECRET: "m-secret"
   };
+  const MS_TID = "9188040d-6c67-4c5b-b112-36a304b66dad";
   const script = await build({ entryPoints: ["src/index.js"], bundle: true, format: "esm", write: false });
   let token;
   let redirect = true;
@@ -35,6 +38,7 @@ test("account and sync security on an isolated Worker and D1", async t => {
   let issuedKey;
   let creemRequest;
   let webIdToken;
+  const webOidcToken = {};
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, script: script.outputFiles[0].text, d1Databases: ["DB", "SANDBOX_DB"], bindings,
     compatibilityDate: "2025-01-01",
@@ -55,6 +59,22 @@ test("account and sync security on an isolated Worker and D1", async t => {
         assert.match(form, /client_id=com\.test\.web/);
         assert.match(form, /grant_type=authorization_code/);
         return Response.json({ id_token: webIdToken });
+      }
+      if (request.url === "https://www.googleapis.com/oauth2/v3/certs")
+        return Response.json({ keys: [{ ...apple.publicKey.export({ format: "jwk" }), kid: "test", use: "sig" }] });
+      if (request.url === `https://login.microsoftonline.com/${MS_TID}/discovery/v2.0/keys`)
+        return Response.json({ keys: [{ ...apple.publicKey.export({ format: "jwk" }), kid: "test", use: "sig" }] });
+      if (request.url === "https://oauth2.googleapis.com/token") {
+        const form = await request.text();
+        assert.match(form, /client_id=g-test\.apps\.example/);
+        assert.match(form, /redirect_uri=.*auth%2Fgoogle%2Fcallback/);
+        return Response.json({ id_token: webOidcToken.google });
+      }
+      if (request.url === "https://login.microsoftonline.com/consumers/oauth2/v2.0/token") {
+        const form = await request.text();
+        assert.match(form, /client_id=m-client-id/);
+        assert.match(form, /grant_type=authorization_code/);
+        return Response.json({ id_token: webOidcToken.microsoft });
       }
       if (request.url.endsWith("/admin/mint")) {
         const job = await request.json();
@@ -149,6 +169,65 @@ test("account and sync security on an isolated Worker and D1", async t => {
   assert.equal((await call("/api/v1/me", null,
     { Authorization: `Bearer ${webSession.token}` })).id, "apple:test-user");
   assert.equal((await poll(state)).error, "expired");
+
+  // ---- Sign in with Google / Microsoft: OIDC web flow ----
+  const oidcToken = (aud, extra) => {
+    const encode = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const payload = { exp: Math.floor(Date.now() / 1000) + 300, aud, ...extra };
+    const data = `${encode({ alg: "RS256", kid: "test" })}.${encode(payload)}`;
+    return data + "." + sign("sha256", Buffer.from(data), apple.privateKey).toString("base64url");
+  };
+  const googleToken = oidcToken(bindings.GOOGLE_CLIENT_ID, {
+    iss: "https://accounts.google.com", sub: "g-1",
+    email: "g@example.org", email_verified: true });
+  const msToken = oidcToken(bindings.MICROSOFT_CLIENT_ID, {
+    iss: `https://login.microsoftonline.com/${MS_TID}/v2.0`, tid: MS_TID,
+    sub: "m-sub", oid: "m-oid", preferred_username: "ms@example.org" });
+  const msBadTenant = oidcToken(bindings.MICROSOFT_CLIENT_ID, {
+    iss: "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000001/v2.0",
+    tid: "00000000-0000-0000-0000-000000000001", sub: "bad", oid: "bad" });
+  // Direct token exchange shares the same verifier as the web callback.
+  const gDirect = await oauth({ provider: "google", credential: googleToken });
+  assert.equal((await call("/api/v1/me", null, gDirect)).id, "google:g-1");
+  await call("/api/v1/auth/oauth", { provider: "microsoft", credential: msBadTenant }, {}, 403);
+
+  webOidcToken.google = googleToken;
+  const gStart = await call("/api/v1/auth/google/start", {});
+  assert.match(gStart.url, new RegExp(
+    `^https://accounts\\.google\\.com/o/oauth2/v2/auth\\?client_id=${bindings.GOOGLE_CLIENT_ID.replaceAll(".", "\\.")}`));
+  const gPoll = s => mf.dispatchFetch(
+    `https://worker.test/api/v1/auth/google/poll?state=${s}`).then(r => r.json());
+  assert.equal((await gPoll(gStart.state)).pending, true);
+  const gCb = await mf.dispatchFetch(
+    `https://worker.test/api/v1/auth/google/callback?state=${gStart.state}&code=abc`);
+  const gCbText = await gCb.text();
+  assert.match(gCbText, /Signed in/);
+  assert.match(gCbText, /oterm:\/\/oauth\/done/);
+  const gSession = await gPoll(gStart.state);
+  const gMe = await call("/api/v1/me", null, { Authorization: `Bearer ${gSession.token}` });
+  assert.equal(gMe.id, "google:g-1");
+  assert.equal(gMe.email, "g@example.org");
+
+  webOidcToken.microsoft = msBadTenant;
+  const mStart = await call("/api/v1/auth/microsoft/start", {});
+  assert.match(mStart.url, /^https:\/\/login\.microsoftonline\.com\/consumers\/oauth2\/v2\.0\/authorize/);
+  const mPoll = s => mf.dispatchFetch(
+    `https://worker.test/api/v1/auth/microsoft/poll?state=${s}`).then(r => r.json());
+  // Wrong tenant: callback fails but the state stays pending for a retry.
+  const badCb = await mf.dispatchFetch(
+    `https://worker.test/api/v1/auth/microsoft/callback?state=${mStart.state}&code=abc`);
+  assert.match(await badCb.text(), /failed/);
+  assert.equal((await mPoll(mStart.state)).pending, true);
+  webOidcToken.microsoft = msToken;
+  const mCb = await mf.dispatchFetch(
+    `https://worker.test/api/v1/auth/microsoft/callback?state=${mStart.state}&code=abc`);
+  const mCbText = await mCb.text();
+  assert.match(mCbText, /Signed in/);
+  assert.match(mCbText, /oterm:\/\/oauth\/done/);
+  const mSession = await mPoll(mStart.state);
+  const mMe = await call("/api/v1/me", null, { Authorization: `Bearer ${mSession.token}` });
+  assert.equal(mMe.id, "microsoft:m-oid");
+  assert.equal(mMe.email, "ms@example.org");
   const exporter = { ...admin, "X-Export-Token": bindings.EXPORT_TOKEN };
   const { results } = await call("/api/v1/admin/keys/import", { key: license }, admin);
   assert.equal(results[0].status, "ok");

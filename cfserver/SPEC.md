@@ -67,7 +67,8 @@ bound signature   = Ed25519(payload || account_id, issuer_private_key)
 ```
 
 `account_id` is the issuer-known account identifier
-(`provider:subject`, e.g. `github:12345`, `apple:000123…`) — an opaque
+(`provider:subject`, e.g. `github:12345`, `apple:000123…`,
+`google:1162…`, `microsoft:000f…`) — an opaque
 third-party subject id, never an email or other PII. Nothing about the
 account is embedded in the key itself.
 

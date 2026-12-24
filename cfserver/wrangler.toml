@@ -33,6 +33,16 @@ LICENSE_PUBKEY = "e40ef72ecc5bf6afd2feadfdd54e47c23849bc651784d9135967f0c530512d
 # Sign in with GitHub — web flow (OAuth App). Secret GITHUB_CLIENT_SECRET
 # is set via wrangler secret.
 # GITHUB_CLIENT_ID = "..."
+# Sign in with Google — web flow (Cloud Console OAuth client "oterm-worker",
+# web application type, project oceanterm). Secret GOOGLE_CLIENT_SECRET via
+# wrangler secret. Callback:
+# https://oterm-home.freedomsalmon.com/api/v1/auth/google/callback
+GOOGLE_CLIENT_ID = "748056038033-vqpcdl7p52gsfmoe16eh3oibogqkbgo0.apps.googleusercontent.com"
+# Sign in with Microsoft — web flow (Entra app "OceanTerm", personal
+# accounts only, tenant Default Directory). Secret MICROSOFT_CLIENT_SECRET
+# via wrangler secret. Callback:
+# https://oterm-home.freedomsalmon.com/api/v1/auth/microsoft/callback
+MICROSOFT_CLIENT_ID = "452481f2-63fc-40af-96c4-3890c1437cc4"
 
 # Cleanup + mint-queue retries (purchases mint inline; this catches failures)
 [triggers]

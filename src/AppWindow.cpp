@@ -31,6 +31,7 @@
 #include <sstream>
 #include <fstream>
 #include "ConnectInfo.h"
+#include "UrlScheme.h"
 
 #ifndef _WIN32
 #include <sys/wait.h>
@@ -124,7 +125,16 @@ public:
     virtual int OnExit() override;
     virtual void OnAssertFailure(const wxChar* file, int line, const wxChar* func,
                                  const wxChar* cond, const wxChar* msg) override;
+#ifdef __WXMAC__
+    virtual void MacOpenURL(const wxString& url) override;
+#endif
 };
+
+#ifdef __WXMAC__
+void MyApp::MacOpenURL(const wxString& url) {
+    if (url.StartsWith("oterm://")) UrlScheme::Activate();
+}
+#endif
 
 wxIMPLEMENT_APP(MyApp);
 
@@ -159,6 +169,11 @@ bool MyApp::OnInit() {
 
     // Remove scrollback cache files left behind by previous runs.
     VTermManager::CleanupStaleScrollbackFiles();
+
+    // Register the oterm:// scheme (no-op on macOS) and exit immediately
+    // when this process is a second copy launched just to deliver a URL.
+    UrlScheme::Register();
+    if (UrlScheme::ForwardIfUrl(argc, argv)) return false;
 
     try {
 #ifdef __WXMSW__
@@ -330,6 +345,7 @@ bool MyApp::OnInit() {
 #endif
         frame->Show(true);
         frame->Raise();
+        UrlScheme::Listen(frame);
         SSH_LOG("Main window created and shown with DPI scale: " << dpiScale << ", size: " << initialSize.GetWidth() << "x" << initialSize.GetHeight());
         return true;
     } catch (const std::exception& e) {

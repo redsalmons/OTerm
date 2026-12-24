@@ -97,6 +97,17 @@ cat > "${CONTENTS_DIR}/Info.plist" << EOF
     <string>12.0</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.oceanterm.app.oauth</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>oterm</string>
+            </array>
+        </dict>
+    </array>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.developer-tools</string>
     <key>NSHighResolutionCapable</key>

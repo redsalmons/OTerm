@@ -89,6 +89,7 @@ set(SOURCES
     src/RootPanel.cpp
     src/CommandInterceptor.cpp
     src/UserManualDialog.cpp
+    src/UrlScheme.cpp
 )
 
 if(WIN32)

@@ -43,7 +43,7 @@ class AccountPanel final : public wxPanel {
     wxBoxSizer* marketing;
     wxStaticText* activeTitle;
     wxStaticText* status;
-    wxButton *github, *apple, *purchase, *refresh, *logout, *cancel;
+    wxButton *github, *google, *microsoft, *apple, *purchase, *refresh, *logout, *cancel;
     std::future<Response> pending;
     std::function<void(const json&)> success;
 #ifdef OTERM_APPLE_IAP
@@ -122,6 +122,10 @@ class AccountPanel final : public wxPanel {
         bool login = session.empty() && !busy;
         github->Show(login);
         github->Enable(*kAccountOrigin);
+        google->Show(login);
+        google->Enable(*kAccountOrigin);
+        microsoft->Show(login);
+        microsoft->Enable(*kAccountOrigin);
         apple->Show(login && appleEnabled);
         bool offer = !session.empty() && !busy && !active && iapEnabled;
 #ifdef OTERM_APPLE_IAP
@@ -416,6 +420,10 @@ public:
         };
         github = button("Sign in with GitHub",
             [this] { StartWebLogin("/api/v1/auth/github/start", "/api/v1/auth/github/poll"); });
+        google = button("Sign in with Google",
+            [this] { StartWebLogin("/api/v1/auth/google/start", "/api/v1/auth/google/poll"); });
+        microsoft = button("Sign in with Microsoft",
+            [this] { StartWebLogin("/api/v1/auth/microsoft/start", "/api/v1/auth/microsoft/poll"); });
         apple = button("Sign in with Apple", [this] {
 #ifdef OTERM_APPLE_IAP
             // App Store guideline 4.8: the MAS build must offer native
