@@ -3,12 +3,15 @@
 #include "AccountCache.h"
 #include "License.h"
 #include "LicenseIssuer.h"
+#include "SignInIcons.h"
 #include "TranslationHelper.h"
 #ifdef OTERM_APPLE_IAP
 #include "IapPurchase.h"
 #include "AppleSignIn.h"
 #endif
 #include <nlohmann/json.hpp>
+#include <wx/image.h>
+#include <wx/mstream.h>
 #include <wx/statline.h>
 #include <wx/weakref.h>
 #include <algorithm>
@@ -31,6 +34,25 @@ std::string session, accountLid;
 wxString accountName;
 
 wxString tr(const char* text) { return TranslationHelper::Tr(text); }
+
+wxBitmapBundle SignInBitmap(const oterm::SignInIconSet& icon) {
+    static const bool pngReady = [] {
+        if (!wxImage::FindHandler(wxBITMAP_TYPE_PNG))
+            wxImage::AddHandler(new wxPNGHandler);
+        return true;
+    }();
+    (void)pngReady;
+    const bool darkUi = wxSystemSettings::GetAppearance().IsDark();
+    const unsigned char *p16 = darkUi ? icon.dark16 : icon.light16,
+                        *p32 = darkUi ? icon.dark32 : icon.light32;
+    const unsigned n16 = darkUi ? icon.dark16n : icon.light16n,
+                   n32 = darkUi ? icon.dark32n : icon.light32n;
+    auto load = [](const unsigned char* p, unsigned n) {
+        wxMemoryInputStream in(p, n);
+        return wxBitmap(wxImage(in, wxBITMAP_TYPE_PNG));
+    };
+    return wxBitmapBundle::FromBitmaps({load(p16, n16), load(p32, n32)});
+}
 
 class AccountPanel final : public wxPanel {
     using Entitlement = License::Entitlement;
@@ -412,18 +434,27 @@ public:
         layout->AddStretchSpacer(1);
         auto sep = new wxStaticLine(this);
         layout->Add(sep, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 8);
-        auto button = [&](const char* label, auto action) {
+        auto button = [&](const char* label, auto action,
+                          const oterm::SignInIconSet* icon = nullptr) {
             auto b = new wxButton(this, wxID_ANY, tr(label), wxDefaultPosition, wxSize(240, -1));
+            if (icon) {
+                b->SetBitmap(SignInBitmap(*icon));
+                b->SetBitmapPosition(wxLEFT);
+                b->SetBitmapMargins(FromDIP(6), 0);
+            }
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
             layout->Add(b, 0, wxALIGN_CENTER | wxBOTTOM, 8);
             return b;
         };
         github = button("Sign in with GitHub",
-            [this] { StartWebLogin("/api/v1/auth/github/start", "/api/v1/auth/github/poll"); });
+            [this] { StartWebLogin("/api/v1/auth/github/start", "/api/v1/auth/github/poll"); },
+            &oterm::kIconGithub);
         google = button("Sign in with Google",
-            [this] { StartWebLogin("/api/v1/auth/google/start", "/api/v1/auth/google/poll"); });
+            [this] { StartWebLogin("/api/v1/auth/google/start", "/api/v1/auth/google/poll"); },
+            &oterm::kIconGoogle);
         microsoft = button("Sign in with Microsoft",
-            [this] { StartWebLogin("/api/v1/auth/microsoft/start", "/api/v1/auth/microsoft/poll"); });
+            [this] { StartWebLogin("/api/v1/auth/microsoft/start", "/api/v1/auth/microsoft/poll"); },
+            &oterm::kIconMicrosoft);
         apple = button("Sign in with Apple", [this] {
 #ifdef OTERM_APPLE_IAP
             // App Store guideline 4.8: the MAS build must offer native
@@ -443,7 +474,7 @@ public:
 #else
             StartWebLogin("/api/v1/auth/apple/start", "/api/v1/auth/apple/poll");
 #endif
-        });
+        }, &oterm::kIconApple);
         appleEnabled = *kAccountOrigin;
         purchase = button("Upgrade to Pro", [this] { Buy(); });
 #ifdef OTERM_APPLE_IAP

@@ -48,8 +48,13 @@ SyncHttpClient::Response AccountRequest(const std::string& path, const std::stri
     if (!session.empty()) headers["Authorization"] = "Bearer " + session;
     static const auto initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
     if (initialized != CURLE_OK) return {};
-    // OAuth poll consumes its result. Only these two idempotent reads may be replayed.
-    const bool retryable = body.empty() && (path == "/api/v1/me" || path == "/api/v1/iap/account");
+    // OAuth poll consumes its result, so only idempotent calls may be
+    // replayed: the two GET reads plus the auth "start" POSTs, which just
+    // mint a fresh state token on every call.
+    const bool retryable =
+        (body.empty() && (path == "/api/v1/me" || path == "/api/v1/iap/account")) ||
+        (path.size() > 11 && path.rfind("/api/v1/auth/", 0) == 0 &&
+         path.compare(path.size() - 6, 6, "/start") == 0);
     SyncHttpClient::Response response;
     CURL* curl = curl_easy_init();
     if (!curl) return response;
@@ -58,7 +63,7 @@ SyncHttpClient::Response AccountRequest(const std::string& path, const std::stri
         list = curl_slist_append(list, (name + ": " + value).c_str());
     curl_easy_setopt(curl, CURLOPT_URL, (origin + path).c_str());
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, list);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 12L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, retryable ? 9L : 20L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     if (!body.empty()) curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
