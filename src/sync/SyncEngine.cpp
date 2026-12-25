@@ -105,7 +105,8 @@ std::vector<SyncMember> SyncEngine::PendingSnapshot() {
 
 bool SyncEngine::EnrollAccount(const std::string& serverUrl,
                                const std::string& ns,
-                               const std::string& secret, std::string& errOut) {
+                               const std::string& secret, bool sandbox,
+                               std::string& errOut) {
     if (ns.size() != 32 || secret.empty()) {
         errOut = "bad enrollment response";
         return false;
@@ -125,8 +126,7 @@ bool SyncEngine::EnrollAccount(const std::string& serverUrl,
     }
 
     SyncCloud probe(serverUrl, ns, secret,
-                    License::Instance().Key().empty()
-                        ? "SB-" : License::Instance().Key());
+                    sandbox ? "SB-" : License::Instance().Key());
     std::string keysBody;
     if (!probe.GetObject(kObjKeys, keysBody)) {
         if (!probe.NotFound()) {
@@ -134,7 +134,7 @@ bool SyncEngine::EnrollAccount(const std::string& serverUrl,
             return false;
         }
         // Fresh space — this device founds it.
-        if (!st.Join(serverUrl, ns, secret, st.Fingerprint())) {
+        if (!st.Join(serverUrl, ns, secret, st.Fingerprint(), sandbox)) {
             errOut = "cannot save state";
             return false;
         }
@@ -179,7 +179,7 @@ bool SyncEngine::EnrollAccount(const std::string& serverUrl,
     }
     if (!st.Join(serverUrl, ns, secret,
                  CryptoUtils::PubkeyFingerprint(
-                     CryptoUtils::Base64Decode(founder->pubkey)))) {
+                     CryptoUtils::Base64Decode(founder->pubkey)), sandbox)) {
         errOut = "cannot save state";
         return false;
     }
@@ -295,16 +295,19 @@ bool SyncEngine::FullSync(std::string& errOut) {
 
     // Register ourselves if missing (join flow)
     auto& st = SyncState::Instance();
-    bool pushedKeys = false;
     {
-        std::lock_guard<std::mutex> lk(m_membersMtx);
-        if (!m_members.Find(st.PublicB64())) {
+        std::unique_lock<std::mutex> lk(m_membersMtx);
+        if (!m_members.Find(st.PublicB64()))
             m_members.AddPending(st.PublicB64(), st.DeviceName(),
                                  (long)time(nullptr), st.PrivatePem());
-            pushedKeys = true;
+        if (!m_members.IsValid(st.PublicB64())) {
+            // Pending members cannot decrypt or be wrapped for; push the
+            // registration and wait for a valid member's approval.
+            lk.unlock();
+            PushMembers(errOut);
+            return true;
         }
     }
-
     // Read current manifest (rollback floor + expected version for write)
     SyncManifest manifest;
     std::string manifestBody;
@@ -316,7 +319,7 @@ bool SyncEngine::FullSync(std::string& errOut) {
     }
 
     // Pull + merge + push each data object
-    bool anyPushed = pushedKeys;
+    bool anyPushed = false;
     for (const char* name : {kObjDevices, kObjSettings}) {
         json remote;
         if (!PullObject(name, remote, errOut)) {
@@ -345,19 +348,6 @@ bool SyncEngine::FullSync(std::string& errOut) {
             manifest.Set(name, objVer, CryptoUtils::Sha256Hex(merged.dump()), now);
         }
     }
-    if (pushedKeys) {
-        if (!PushMembers(errOut)) return false;
-        long objVer = 1;
-        if (const SyncObjectMeta* m = manifest.Get(kObjKeys)) objVer = m->version + 1;
-        std::string membersBody;
-        {
-            std::lock_guard<std::mutex> lk(m_membersMtx);
-            membersBody = m_members.Serialize();
-        }
-        manifest.Set(kObjKeys, objVer, CryptoUtils::Sha256Hex(membersBody),
-                     (long)time(nullptr));
-    }
-
     // Bump + write manifest (optimistic concurrency)
     if (anyPushed) {
         long expected = haveManifest ? manifest.version : -1;

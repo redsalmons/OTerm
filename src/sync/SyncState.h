@@ -28,7 +28,8 @@ public:
     void SetEnabled(bool on);
 
     bool Join(const std::string& server, const std::string& ns,
-              const std::string& secret, const std::string& founderFp);
+              const std::string& secret, const std::string& founderFp,
+              bool sandbox);
     void Leave();
 
     // ---- identity ----

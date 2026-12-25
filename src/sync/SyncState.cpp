@@ -2,7 +2,6 @@
 #include "../CryptoUtils.h"
 #include "../DeviceConfig.h"
 #include "../GlobalConfig.h"
-#include "../License.h"
 
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -76,9 +75,10 @@ void SyncState::SetEnabled(bool on) {
 }
 
 bool SyncState::Join(const std::string& server, const std::string& ns,
-                     const std::string& secret, const std::string& founderFp) {
+                     const std::string& secret, const std::string& founderFp,
+                     bool sandbox) {
     m_server = server;
-    m_sandbox = !License::Instance().SandboxTicket().empty();
+    m_sandbox = sandbox;
     m_ns = ns;
     m_founderFp = founderFp;
     if (!StoreSecret(kSecretName, secret)) return false;

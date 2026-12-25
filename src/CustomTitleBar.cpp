@@ -621,7 +621,7 @@ void CustomTitleBar::OnUpgrade(wxCommandEvent& event) {
     wxDialog dialog(this, wxID_ANY, License::Instance().Pro()
                     ? wxString("OceanTerm Pro") : TranslationHelper::Tr("upgradeToPro"),
                     wxDefaultPosition, wxDefaultSize,
-                    wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+                    wxCAPTION | wxCLOSE_BOX);
     auto* sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(CreateAccountPanel(&dialog), 1, wxEXPAND);
     dialog.SetSizerAndFit(sizer);

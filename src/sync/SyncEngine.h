@@ -21,9 +21,11 @@ public:
     // Space lifecycle — the account is the space (cfserver/SPEC.md §1.2).
     // EnrollAccount takes the {ns, secret} issued by /sync/enroll: an
     // unclaimed space is founded by this device, an existing one is joined
-    // as a pending member awaiting manual endorsement.
+    // as a pending member awaiting manual endorsement. `sandbox` marks the
+    // credential that enrolled — the space lives in the test database.
     bool EnrollAccount(const std::string& serverUrl, const std::string& ns,
-                       const std::string& secret, std::string& errOut);
+                       const std::string& secret, bool sandbox,
+                       std::string& errOut);
     bool LeaveSpace();
     bool ApproveMember(const std::string& pubkeyB64);
     bool RemoveMember(const std::string& pubkeyB64);

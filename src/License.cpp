@@ -152,7 +152,9 @@ bool License::SetSandbox(const std::string& ticket, int64_t expires) {
 
 std::string License::SandboxTicket() const {
     std::lock_guard<std::mutex> lk(m_mtx);
-    return !m_info.valid && m_sandboxExpiry > std::time(nullptr) ? m_sandboxTicket : "";
+    // The ticket is an account-scoped grant; a locally activated key bound
+    // to a different account must not mask it. Callers decide auth order.
+    return m_sandboxExpiry > std::time(nullptr) ? m_sandboxTicket : "";
 }
 
 License::Info License::GetInfo() const {

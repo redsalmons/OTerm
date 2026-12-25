@@ -341,7 +341,7 @@ class AccountPanel final : public wxPanel {
             // Pro accounts own a sync space: fetch its credentials once.
             if ((data.at("pro").get<bool>() || !License::Instance().SandboxTicket().empty()) &&
                 !SyncState::Instance().Joined())
-                EnrollSync();
+                EnrollSync(data.at("id").get<std::string>());
 #ifdef OTERM_APPLE_IAP
             const auto state = Iap::Current();
             if (!state.sessionExpired && !state.refresh &&
@@ -352,21 +352,30 @@ class AccountPanel final : public wxPanel {
 
     // Fetch the account's sync-space credentials and join it. Sandbox
     // tickets authenticate the enroll instead of a session-bound license.
-    void EnrollSync() {
+    void EnrollSync(const std::string& accountId) {
         auto token = session;
-        // A bound license authenticates via session; the ticket is only
-        // the fallback for sandbox accounts that have none (Pro() is true
-        // for SandboxPro too, so check the key, not Pro()).
-        auto ticket = License::Instance().Key().empty()
-            ? License::Instance().SandboxTicket() : std::string{};
+        // Session auth only when the locally held key is bound to THIS
+        // account — a key bound to another account (or none) leaves the
+        // sandbox ticket to carry the grant.
+        const auto info = License::Instance().GetInfo();
+        auto ticket = info.bound && info.account == accountId
+            ? std::string{} : License::Instance().SandboxTicket();
+        std::fprintf(stderr, "sync enroll: start account=%s bound=%d ticket=%d\n",
+                     accountId.c_str(), info.bound, !ticket.empty());
         std::thread([token, ticket] {
             auto resp = AccountRequest("/api/v1/sync/enroll", "", token, ticket);
-            if (resp.status != 200) return;
+            if (resp.status != 200) {
+                std::fprintf(stderr, "sync enroll: HTTP %d ticket=%d %s\n",
+                             resp.status, !ticket.empty(), resp.body.c_str());
+                return;
+            }
             try {
                 auto data = json::parse(resp.body);
                 std::string err;
-                SyncEngine::Instance().EnrollAccount(kAccountOrigin,
-                    data.value("ns", ""), data.value("secret", ""), err);
+                if (!SyncEngine::Instance().EnrollAccount(kAccountOrigin,
+                        data.value("ns", ""), data.value("secret", ""),
+                        !ticket.empty(), err))
+                    std::fprintf(stderr, "sync enroll: %s\n", err.c_str());
             } catch (const std::exception&) {}
         }).detach();
     }
