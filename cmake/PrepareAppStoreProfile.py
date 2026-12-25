@@ -40,6 +40,7 @@ def prepare(profile_path, identity, bundle_id, template_path, output_path):
     requested = plistlib.loads(pathlib.Path(template_path).read_bytes())
     if "Default" in entitlements.get("com.apple.developer.applesignin", []):
         requested["com.apple.developer.applesignin"] = ["Default"]
+    requested["keychain-access-groups"] = [application_id]
     requested["com.apple.application-identifier"] = application_id
     requested["com.apple.developer.team-identifier"] = entitlements["com.apple.developer.team-identifier"]
     pathlib.Path(output_path).write_bytes(plistlib.dumps(requested))
