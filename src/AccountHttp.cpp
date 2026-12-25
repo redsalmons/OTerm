@@ -10,6 +10,7 @@
 #elif defined(_WIN32)
 #include <wx/msw/wrapwin.h>
 #include <wx/string.h>
+#include <wx/arrstr.h>
 #endif
 
 namespace {
@@ -66,7 +67,7 @@ std::string SystemProxy() {
                 for (const auto& entry : wxSplit(raw, ';'))
                     if (entry.StartsWith("https=")) picked = entry.AfterFirst('=');
             }
-            proxy = picked.utf8_string().ToStdString();
+            proxy = picked.utf8_str().data();
         }
     }
     RegCloseKey(key);

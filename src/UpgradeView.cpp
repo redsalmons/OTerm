@@ -26,7 +26,19 @@ public:
     }
 
 private:
-    wxBitmap mark = wxBitmap::NewFromPNGData(upgradeMark, sizeof(upgradeMark));
+    // The app registers wxImage handlers lazily (see SignInBitmap and
+    // UserManualDialog); without this the decode fails and the invalid
+    // bitmap crashes wxGDIPlusContext::DrawBitmap on first paint.
+    static wxBitmap LoadMark() {
+        static const bool pngReady = [] {
+            if (!wxImage::FindHandler(wxBITMAP_TYPE_PNG))
+                wxImage::AddHandler(new wxPNGHandler);
+            return true;
+        }();
+        (void)pngReady;
+        return wxBitmap::NewFromPNGData(upgradeMark, sizeof(upgradeMark));
+    }
+    wxBitmap mark = LoadMark();
     void Paint(wxPaintEvent&) {
         wxAutoBufferedPaintDC dc(this);
         std::unique_ptr<wxGraphicsContext> g(wxGraphicsContext::Create(dc));
@@ -45,7 +57,8 @@ private:
                                  w, h - FromDIP(69 - i * 7));
             g->StrokePath(wave);
         }
-        g->DrawBitmap(mark, x - FromDIP(6), y - FromDIP(6), FromDIP(60), FromDIP(60));
+        if (mark.IsOk())
+            g->DrawBitmap(mark, x - FromDIP(6), y - FromDIP(6), FromDIP(60), FromDIP(60));
         g->SetFont(GetFont().Scaled(1.75).Bold(), *wxWHITE);
         g->DrawText("OceanTerm Pro", x, y + FromDIP(60));
         g->SetFont(GetFont().Scaled(1.1), "#9DECE4");
@@ -109,7 +122,8 @@ bool SignInButton::MSWOnDraw(WXDRAWITEMSTRUCT* item) {
     const int y = h / 2 + (pressed ? FromDIP(1) : 0);
     auto image = logo.GetBitmap(wxSize(size, size));
     if (!IsEnabled()) image = image.ConvertToDisabled();
-    g->DrawBitmap(image, x, y - size / 2, size, size);
+    if (image.IsOk())
+        g->DrawBitmap(image, x, y - size / 2, size, size);
     g->DrawText(label, x + size + gap, y - wxRound(th / 2));
     return true;
 }
