@@ -33,10 +33,8 @@ public:
     Access GetAccess() const;
     std::string Key() const;
     bool Pro() const;
-#ifdef OTERM_APPLE_IAP
     bool SetSandbox(const std::string& ticket, int64_t expires);
     std::string SandboxTicket() const;
-#endif
     Info GetInfo() const;
     bool Activated() const;
     std::string LastError() const;
@@ -75,8 +73,6 @@ private:
     bool m_activating = false;
     std::string m_lastError;
     std::string m_deviceId;
-#ifdef OTERM_APPLE_IAP
     std::string m_sandboxTicket;
     int64_t m_sandboxExpiry = 0;
-#endif
 };

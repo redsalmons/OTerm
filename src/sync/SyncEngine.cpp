@@ -125,13 +125,8 @@ bool SyncEngine::EnrollAccount(const std::string& serverUrl,
     }
 
     SyncCloud probe(serverUrl, ns, secret,
-#ifdef OTERM_APPLE_IAP
                     License::Instance().Key().empty()
-                        ? "SB-" : License::Instance().Key()
-#else
-                    License::Instance().Key()
-#endif
-    );
+                        ? "SB-" : License::Instance().Key());
     std::string keysBody;
     if (!probe.GetObject(kObjKeys, keysBody)) {
         if (!probe.NotFound()) {

@@ -132,9 +132,7 @@ std::string License::Key() const {
 License::Access License::GetAccess() const {
     std::lock_guard<std::mutex> lk(m_mtx);
     if (m_info.valid) return {Entitlement::Pro};
-#ifdef OTERM_APPLE_IAP
     if (m_sandboxExpiry > std::time(nullptr)) return {Entitlement::SandboxPro, m_sandboxExpiry};
-#endif
     return {Entitlement::Free};
 }
 
@@ -142,7 +140,6 @@ bool License::Pro() const {
     return GetAccess().type != Entitlement::Free;
 }
 
-#ifdef OTERM_APPLE_IAP
 // Never persist a test grant or expose it as an issuer-signed Key().
 bool License::SetSandbox(const std::string& ticket, int64_t expires) {
     std::lock_guard<std::mutex> lk(m_mtx);
@@ -157,7 +154,6 @@ std::string License::SandboxTicket() const {
     std::lock_guard<std::mutex> lk(m_mtx);
     return !m_info.valid && m_sandboxExpiry > std::time(nullptr) ? m_sandboxTicket : "";
 }
-#endif
 
 License::Info License::GetInfo() const {
     std::lock_guard<std::mutex> lk(m_mtx);

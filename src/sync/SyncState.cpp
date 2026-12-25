@@ -2,9 +2,7 @@
 #include "../CryptoUtils.h"
 #include "../DeviceConfig.h"
 #include "../GlobalConfig.h"
-#ifdef OTERM_APPLE_IAP
 #include "../License.h"
-#endif
 
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -80,9 +78,7 @@ void SyncState::SetEnabled(bool on) {
 bool SyncState::Join(const std::string& server, const std::string& ns,
                      const std::string& secret, const std::string& founderFp) {
     m_server = server;
-#ifdef OTERM_APPLE_IAP
     m_sandbox = !License::Instance().SandboxTicket().empty();
-#endif
     m_ns = ns;
     m_founderFp = founderFp;
     if (!StoreSecret(kSecretName, secret)) return false;

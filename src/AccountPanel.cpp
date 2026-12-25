@@ -320,7 +320,6 @@ class AccountPanel final : public wxPanel {
             } else {
                 ClearAccountLicense();
             }
-#ifdef OTERM_APPLE_IAP
             // A live sandbox grant reported by the server restores the test
             // ticket on sign-in; absence clears a stale one.
             const auto sb = data.find("sandbox");
@@ -330,7 +329,6 @@ class AccountPanel final : public wxPanel {
                 if (!license.SetSandbox(ticket, expiry))
                     return Idle(tr("License activation failed."));
             }
-#endif
             wxString notice;
             const auto saved = AccountCache::Load();
             if ((saved.token != session || saved.lid != accountLid || saved.name != name) &&
@@ -356,15 +354,11 @@ class AccountPanel final : public wxPanel {
     // tickets authenticate the enroll instead of a session-bound license.
     void EnrollSync() {
         auto token = session;
-#ifdef OTERM_APPLE_IAP
         // A bound license authenticates via session; the ticket is only
         // the fallback for sandbox accounts that have none (Pro() is true
         // for SandboxPro too, so check the key, not Pro()).
         auto ticket = License::Instance().Key().empty()
             ? License::Instance().SandboxTicket() : std::string{};
-#else
-        std::string ticket;
-#endif
         std::thread([token, ticket] {
             auto resp = AccountRequest("/api/v1/sync/enroll", "", token, ticket);
             if (resp.status != 200) return;
@@ -424,6 +418,7 @@ class AccountPanel final : public wxPanel {
 #ifdef OTERM_APPLE_IAP
         Iap::SetSession("");
 #endif
+        License::Instance().SetSandbox("", 0);
         AccountCache::Clear();
         ClearAccountLicense();
         UpdatePanels(message);
