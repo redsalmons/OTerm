@@ -3,6 +3,8 @@
 #include <wx/wx.h>
 
 #include <wx/treectrl.h>
+#include <wx/splitter.h>
+#include <wx/srchctrl.h>
 #include <map>
 #include <vector>
 #include "DeviceConfig.h"
@@ -35,7 +37,7 @@ private:
     void OnDelete(wxCommandEvent& event);
     void OnAuthMethodChanged(wxCommandEvent& event);
     void OnKeyBrowse(wxCommandEvent& event);
-    void OnSize(wxSizeEvent& event);
+    void OnSearch(wxCommandEvent& event);
 
     bool m_modal;
 
@@ -46,8 +48,10 @@ private:
     void UpdatePasswordFieldVisibility();
     void ApplyUiPalette();
 
+    wxSplitterWindow* m_splitter;
     wxPanel* m_formPanel = nullptr;
-    wxTreeCtrl* m_treeCtrl;
+    wxSearchCtrl* m_searchCtrl;
+    wxTreeCtrl* m_tree;
     wxTextCtrl* m_nameCtrl;
     wxTextCtrl* m_usernameCtrl;
     wxTextCtrl* m_addressCtrl;

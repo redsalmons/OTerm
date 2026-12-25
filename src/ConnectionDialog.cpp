@@ -7,128 +7,165 @@
 #include "sync/SyncState.h"
 #include <wx/filedlg.h>
 #include <wx/file.h>
+#include <wx/statline.h>
+#include <wx/artprov.h>
 #include "PaletteChoice.h"
 
-#ifdef __WXMSW__
-#include <commctrl.h>
-#endif
-
 wxDEFINE_EVENT(wxEVT_DEVICE_LIST_UPDATE, wxCommandEvent);
+
+namespace {
+enum TreeIcon { kIconGroup = 0, kIconDevice = 1, kIconRoot = 2 };
+}
 
 ConnectionDialog::ConnectionDialog(wxWindow* parent, const wxString& title, bool disableConnect, bool modal)
     : wxDialog(parent, wxID_ANY, title, wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER), m_modal(modal) {
 
     double dpiScale = GlobalConfig::GetDPIScaleFactor();
 
-    int baseWidth = 550;
-    int baseHeight = 500;
-    SetSize(wxSize(static_cast<int>(baseWidth * dpiScale), static_cast<int>(baseHeight * dpiScale)));
+    SetSize(wxSize(static_cast<int>(780 * dpiScale), static_cast<int>(540 * dpiScale)));
 
-    wxBoxSizer* mainSizer = new wxBoxSizer(wxHORIZONTAL);
+    wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
+    m_splitter = new wxSplitterWindow(this, wxID_ANY, wxDefaultPosition,
+                                    wxDefaultSize, wxSP_LIVE_UPDATE | wxSP_THIN_SASH);
+    m_splitter->SetMinimumPaneSize(static_cast<int>(170 * dpiScale));
+    m_splitter->SetSashGravity(0.0);
+    // The right pane must always fit the whole button row — clamp the sash.
+    m_splitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING, [this](wxSplitterEvent& e) {
+        const int minRight = static_cast<int>(390 * GlobalConfig::GetDPIScaleFactor());
+        const int limit = m_splitter->GetClientSize().GetWidth() - minRight;
+        if (e.GetSashPosition() > limit) e.SetSashPosition(limit);
+    });
 
-    // Left Panel (Tree Control) - let sizer handle sizing dynamically
-    m_treeCtrl = new wxTreeCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                                wxTR_DEFAULT_STYLE | wxTR_HAS_BUTTONS | wxTR_LINES_AT_ROOT | wxTR_SINGLE | wxTR_FULL_ROW_HIGHLIGHT);
-    mainSizer->Add(m_treeCtrl, 1, wxEXPAND | wxALL, 5);
+    // ---- left pane: search + device tree ----
+    auto* leftPane = new wxPanel(m_splitter);
+    wxBoxSizer* leftSizer = new wxBoxSizer(wxVERTICAL);
+    m_searchCtrl = new wxSearchCtrl(leftPane, wxID_ANY, "", wxDefaultPosition,
+                                    wxDefaultSize, wxTE_PROCESS_ENTER);
+    m_searchCtrl->ShowCancelButton(true);
+    m_searchCtrl->SetDescriptiveText(TranslationHelper::Tr("searchPlaceholder"));
+    leftSizer->Add(m_searchCtrl, 0, wxEXPAND | wxALL, 8);
 
-    // Right Panel (Form)
-    m_formPanel = new wxPanel(this, wxID_ANY);
+    m_tree = new wxTreeCtrl(leftPane, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                   wxTR_HAS_BUTTONS | wxTR_LINES_AT_ROOT |
+                                   wxTR_FULL_ROW_HIGHLIGHT | wxTR_SINGLE);
+    auto* icons = new wxImageList(16, 16);
+    icons->Add(wxArtProvider::GetBitmap(wxART_FOLDER, wxART_LIST, wxSize(16, 16)));
+    icons->Add(wxArtProvider::GetBitmap(wxART_EXECUTABLE_FILE, wxART_LIST, wxSize(16, 16)));
+    icons->Add(wxArtProvider::GetBitmap(wxART_HARDDISK, wxART_LIST, wxSize(16, 16)));
+    m_tree->AssignImageList(icons);
+    leftSizer->Add(m_tree, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
+    leftPane->SetSizer(leftSizer);
+
+    // ---- right pane: form ----
+    m_formPanel = new wxPanel(m_splitter);
     wxPanel* formPanel = m_formPanel;
     wxBoxSizer* formSizer = new wxBoxSizer(wxVERTICAL);
 
-    wxFlexGridSizer* gridSizer = new wxFlexGridSizer(4, 5, 5);
-    gridSizer->Add(new wxStaticText(formPanel, wxID_ANY, TranslationHelper::Tr("deviceName") + ":"), 0, wxALIGN_CENTER_VERTICAL);
-    m_nameCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition, wxSize(static_cast<int>(200 * dpiScale), -1));
-    gridSizer->Add(m_nameCtrl, 0, wxALIGN_CENTER_VERTICAL);
-    gridSizer->AddSpacer(0);
-    gridSizer->AddSpacer(0);
+    wxFlexGridSizer* gridSizer = new wxFlexGridSizer(2, static_cast<int>(8 * dpiScale),
+                                                   static_cast<int>(12 * dpiScale));
+    gridSizer->AddGrowableCol(1, 1);
+    auto field = [&](const char* key) {
+        auto* label = new wxStaticText(formPanel, wxID_ANY,
+                                       TranslationHelper::Tr(key) + ":");
+        gridSizer->Add(label, 0, wxALIGN_RIGHT | wxALIGN_CENTER_VERTICAL);
+    };
 
-    gridSizer->Add(new wxStaticText(formPanel, wxID_ANY, TranslationHelper::Tr("username") + ":"), 0, wxALIGN_CENTER_VERTICAL);
-    m_usernameCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition, wxSize(static_cast<int>(200 * dpiScale), -1));
-    gridSizer->Add(m_usernameCtrl, 0, wxALIGN_CENTER_VERTICAL);
-    gridSizer->AddSpacer(0);
-    gridSizer->AddSpacer(0);
+    field("deviceName");
+    m_nameCtrl = new wxTextCtrl(formPanel, wxID_ANY);
+    gridSizer->Add(m_nameCtrl, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
 
-    // Address field
-    gridSizer->Add(new wxStaticText(formPanel, wxID_ANY, TranslationHelper::Tr("hostAddress") + ":"), 0, wxALIGN_CENTER_VERTICAL);
-    m_addressCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition, wxSize(static_cast<int>(200 * dpiScale), -1));
-    gridSizer->Add(m_addressCtrl, 0, wxALIGN_CENTER_VERTICAL);
-    gridSizer->AddSpacer(0);
-    gridSizer->AddSpacer(0);
+    field("username");
+    m_usernameCtrl = new wxTextCtrl(formPanel, wxID_ANY);
+    gridSizer->Add(m_usernameCtrl, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
 
-    // Port field
-    gridSizer->Add(new wxStaticText(formPanel, wxID_ANY, TranslationHelper::Tr("port") + ":"), 0, wxALIGN_CENTER_VERTICAL);
+    field("hostAddress");
+    m_addressCtrl = new wxTextCtrl(formPanel, wxID_ANY);
+    gridSizer->Add(m_addressCtrl, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+
+    // Port and auth method share a row — both are short.
+    field("port");
+    wxBoxSizer* portSizer = new wxBoxSizer(wxHORIZONTAL);
     m_portCtrl = new wxTextCtrl(formPanel, wxID_ANY, "22");
-    m_portCtrl->SetMinSize(wxSize(static_cast<int>(60 * dpiScale), -1));
-    gridSizer->Add(m_portCtrl, 0, wxALIGN_CENTER_VERTICAL);
-    gridSizer->AddSpacer(0);
-    gridSizer->AddSpacer(0);
-
-    gridSizer->Add(new wxStaticText(formPanel, wxID_ANY, TranslationHelper::Tr("deviceGroup") + ":"), 0, wxALIGN_CENTER_VERTICAL);
-    m_groupCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition, wxSize(static_cast<int>(200 * dpiScale), -1));
-    gridSizer->Add(m_groupCtrl, 0, wxALIGN_CENTER_VERTICAL);
-    gridSizer->AddSpacer(0);
-    gridSizer->AddSpacer(0);
-
-    gridSizer->Add(new wxStaticText(formPanel, wxID_ANY, TranslationHelper::Tr("authMethod") + ":"), 0, wxALIGN_CENTER_VERTICAL);
-    wxString authChoices[] = { TranslationHelper::Tr("password"), TranslationHelper::Tr("key") };
+    m_portCtrl->SetMinSize(wxSize(static_cast<int>(70 * dpiScale), -1));
+    portSizer->Add(m_portCtrl, 0, wxALIGN_CENTER_VERTICAL);
+    portSizer->AddSpacer(static_cast<int>(12 * dpiScale));
+    portSizer->Add(new wxStaticText(formPanel, wxID_ANY,
+                                    TranslationHelper::Tr("authMethod") + ":"),
+                 0, wxALIGN_CENTER_VERTICAL);
+    portSizer->AddSpacer(static_cast<int>(8 * dpiScale));
     m_authChoice = new PaletteChoice(formPanel, wxID_ANY);
-    m_authChoice->Append(authChoices[0]);
-    m_authChoice->Append(authChoices[1]);
+    m_authChoice->Append(TranslationHelper::Tr("password"));
+    m_authChoice->Append(TranslationHelper::Tr("key"));
     m_authChoice->SetSelection(0);
-    gridSizer->Add(m_authChoice, 0);
-    gridSizer->AddSpacer(0);
-    gridSizer->AddSpacer(0);
+    m_authChoice->SetMinSize(wxSize(static_cast<int>(120 * dpiScale), -1));
+    portSizer->Add(m_authChoice, 1, wxALIGN_CENTER_VERTICAL);
+    gridSizer->Add(portSizer, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
 
-    gridSizer->Add(new wxStaticText(formPanel, wxID_ANY, TranslationHelper::Tr("passwordKey") + ":"), 0, wxALIGN_CENTER_VERTICAL);
+    field("deviceGroup");
+    m_groupCtrl = new wxTextCtrl(formPanel, wxID_ANY);
+    gridSizer->Add(m_groupCtrl, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+
+    field("passwordKey");
     wxBoxSizer* passwordSizer = new wxBoxSizer(wxHORIZONTAL);
-    m_passwordCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition, wxSize(static_cast<int>(200 * dpiScale), -1), wxTE_PASSWORD);
-    passwordSizer->Add(m_passwordCtrl, 0, wxALIGN_CENTER_VERTICAL);
-    m_keyTextCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition, wxSize(static_cast<int>(200 * dpiScale), -1), wxTE_PASSWORD | wxTE_MULTILINE | wxTE_DONTWRAP);
+    m_passwordCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition,
+                                    wxDefaultSize, wxTE_PASSWORD);
+    passwordSizer->Add(m_passwordCtrl, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+    m_keyTextCtrl = new wxTextCtrl(formPanel, wxID_ANY, "", wxDefaultPosition,
+                                   wxDefaultSize, wxTE_MULTILINE | wxTE_DONTWRAP);
+    m_keyTextCtrl->SetMinSize(wxSize(-1, static_cast<int>(72 * dpiScale)));
+    m_keyTextCtrl->SetInitialSize(wxSize(-1, static_cast<int>(72 * dpiScale)));
     m_keyTextCtrl->Hide();
-    passwordSizer->Add(m_keyTextCtrl, 0, wxALIGN_CENTER_VERTICAL);
+    passwordSizer->Add(m_keyTextCtrl, 1, wxEXPAND);
     m_keyBrowseButton = new wxButton(formPanel, wxID_ANY, TranslationHelper::Tr("browse"));
     m_keyBrowseButton->Hide();
-    passwordSizer->Add(m_keyBrowseButton, 0, wxLEFT, 5);
+    passwordSizer->Add(m_keyBrowseButton, 0, wxLEFT, 6);
     gridSizer->Add(passwordSizer, 1, wxEXPAND);
-    gridSizer->AddSpacer(0);
-    gridSizer->AddSpacer(0);
 
-    gridSizer->AddGrowableCol(1, 1);
-    formSizer->Add(gridSizer, 1, wxEXPAND | wxALL, 12);
+    formSizer->Add(gridSizer, 1, wxEXPAND | wxALL, 14);
+    formSizer->Add(new wxStaticLine(formPanel, wxID_ANY), 0,
+                   wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
     wxBoxSizer* buttonSizer = new wxBoxSizer(wxHORIZONTAL);
     m_deleteButton = new wxButton(formPanel, wxID_DELETE, TranslationHelper::Tr("delete"));
     m_deleteButton->Enable(false);
-    buttonSizer->Add(m_deleteButton, 0, wxALL, 5);
-    buttonSizer->Add(new wxButton(formPanel, wxID_SAVE, TranslationHelper::Tr("save")), 0, wxALL, 5);
+    buttonSizer->Add(m_deleteButton, 0, wxALL | wxALIGN_CENTER_VERTICAL, 6);
+    buttonSizer->AddStretchSpacer();
+    buttonSizer->Add(new wxButton(formPanel, wxID_SAVE, TranslationHelper::Tr("save")),
+                     0, wxALL | wxALIGN_CENTER_VERTICAL, 6);
     m_connectButton = new wxButton(formPanel, wxID_OK, TranslationHelper::Tr("connect"));
     m_connectButton->Enable(false);
     if (disableConnect) {
         m_connectButton->Hide();
     }
-    buttonSizer->Add(m_connectButton, 0, wxALL, 5);
-    buttonSizer->Add(new wxButton(formPanel, wxID_CANCEL, TranslationHelper::Tr("cancel")), 0, wxALL, 5);
-    formSizer->Add(buttonSizer, 0, wxALIGN_RIGHT | wxALL, 10);
+    buttonSizer->Add(m_connectButton, 0, wxALL | wxALIGN_CENTER_VERTICAL, 6);
+    buttonSizer->Add(new wxButton(formPanel, wxID_CANCEL, TranslationHelper::Tr("cancel")),
+                     0, wxALL | wxALIGN_CENTER_VERTICAL, 6);
+    formSizer->Add(buttonSizer, 0, wxEXPAND | wxALL, 8);
 
     formPanel->SetSizer(formSizer);
-    mainSizer->Add(formPanel, 1, wxEXPAND | wxALL, 12);
+    m_splitter->SplitVertically(leftPane, m_formPanel,
+                                static_cast<int>(GetSize().GetWidth() * 0.36));
+    mainSizer->Add(m_splitter, 1, wxEXPAND);
 
     SetSizer(mainSizer);
     mainSizer->SetSizeHints(this);
+    // The button row must never be clipped — floor the dialog at the sash's
+    // initial position plus the button row's minimum width (~390px).
+    SetMinSize(wxSize(static_cast<int>(700 * dpiScale), static_cast<int>(440 * dpiScale)));
     Centre();
 
     LoadConfig();
     RebuildTree();
 
-    Bind(wxEVT_TREE_SEL_CHANGED, &ConnectionDialog::OnTreeSelectionChanged, this, m_treeCtrl->GetId());
+    Bind(wxEVT_TREE_SEL_CHANGED, &ConnectionDialog::OnTreeSelectionChanged, this, m_tree->GetId());
     Bind(wxEVT_BUTTON, &ConnectionDialog::OnSave, this, wxID_SAVE);
     Bind(wxEVT_BUTTON, &ConnectionDialog::OnConnect, this, wxID_OK);
     Bind(wxEVT_BUTTON, &ConnectionDialog::OnCancel, this, wxID_CANCEL);
     Bind(wxEVT_BUTTON, &ConnectionDialog::OnDelete, this, wxID_DELETE);
     Bind(wxEVT_CHOICE, &ConnectionDialog::OnAuthMethodChanged, this, m_authChoice->GetId());
     Bind(wxEVT_BUTTON, &ConnectionDialog::OnKeyBrowse, this, m_keyBrowseButton->GetId());
-    Bind(wxEVT_SIZE, &ConnectionDialog::OnSize, this);
+    Bind(wxEVT_TEXT, &ConnectionDialog::OnSearch, this, m_searchCtrl->GetId());
+    Bind(wxEVT_SEARCHCTRL_CANCEL_BTN, &ConnectionDialog::OnSearch, this, m_searchCtrl->GetId());
 
     ApplyUiPalette();
 
@@ -155,23 +192,29 @@ void ConnectionDialog::ApplyUiPalette() {
     ApplyDarkTitleBar(this);
     SetBackgroundColour(pal.bgWindow);
     if (m_formPanel) m_formPanel->SetBackgroundColour(pal.bgWindow);
-    if (m_treeCtrl) {
-        m_treeCtrl->SetBackgroundColour(pal.bgContent);
-        m_treeCtrl->SetForegroundColour(pal.textPrimary);
-        // Items keep the colour they were created with on wxMSW — walk the
-        // tree and set each item's colours explicitly, then force a repaint.
-        std::function<void(wxTreeItemId)> recolorItem = [&](wxTreeItemId id) {
+    if (m_splitter && m_splitter->GetWindow1()) {
+        m_splitter->GetWindow1()->SetBackgroundColour(pal.bgWindow);
+    }
+    if (m_tree) {
+        m_tree->SetBackgroundColour(pal.bgContent);
+        m_tree->SetForegroundColour(pal.textPrimary);
+        // Generic tree items keep creation-time colours — walk and repaint each.
+        std::function<void(wxTreeItemId)> recolor = [&](wxTreeItemId id) {
             if (!id.IsOk()) return;
-            m_treeCtrl->SetItemTextColour(id, pal.textPrimary);
-            m_treeCtrl->SetItemBackgroundColour(id, pal.bgContent);
+            m_tree->SetItemTextColour(id, pal.textPrimary);
+            m_tree->SetItemBackgroundColour(id, pal.bgContent);
             wxTreeItemIdValue cookie;
-            for (wxTreeItemId child = m_treeCtrl->GetFirstChild(id, cookie);
-                 child.IsOk(); child = m_treeCtrl->GetNextChild(id, cookie)) {
-                recolorItem(child);
+            for (wxTreeItemId c = m_tree->GetFirstChild(id, cookie);
+                 c.IsOk(); c = m_tree->GetNextChild(id, cookie)) {
+                recolor(c);
             }
         };
-        recolorItem(m_treeCtrl->GetRootItem());
-        m_treeCtrl->Refresh();
+        recolor(m_tree->GetRootItem());
+        m_tree->Refresh();
+    }
+    if (m_searchCtrl) {
+        m_searchCtrl->SetBackgroundColour(pal.bgContent);
+        m_searchCtrl->SetForegroundColour(pal.textPrimary);
     }
     for (wxTextCtrl* ctrl : {m_nameCtrl, m_usernameCtrl, m_addressCtrl,
                              m_portCtrl, m_groupCtrl, m_passwordCtrl, m_keyTextCtrl}) {
@@ -188,13 +231,21 @@ void ConnectionDialog::ApplyUiPalette() {
     if (m_formPanel) {
         for (wxWindow* child : m_formPanel->GetChildren()) {
             if (auto* t = dynamic_cast<wxStaticText*>(child)) {
-                t->SetForegroundColour(pal.textPrimary);
+                t->SetForegroundColour(pal.textSecondary);
             }
             if (auto* b = dynamic_cast<wxButton*>(child)) {
                 b->SetBackgroundColour(pal.tabHover);
                 b->SetForegroundColour(pal.textPrimary);
             }
         }
+    }
+    // Primary action gets the accent; destructive action is flagged red.
+    if (m_connectButton) {
+        m_connectButton->SetBackgroundColour(pal.accent);
+        m_connectButton->SetForegroundColour(*wxWHITE);
+    }
+    if (m_deleteButton) {
+        m_deleteButton->SetForegroundColour(wxColour(228, 105, 98));
     }
     // Native controls keep stale pixels until invalidated — repaint the whole
     // subtree so nothing lags one theme behind.
@@ -211,48 +262,43 @@ void ConnectionDialog::SaveConfig() {
 }
 
 void ConnectionDialog::RebuildTree() {
-    m_treeCtrl->DeleteAllItems();
-    m_rootId = m_treeCtrl->AddRoot(TranslationHelper::Tr("devices"));
+    m_tree->DeleteAllItems();
+    const wxString filter = m_searchCtrl->GetValue().Lower();
+    m_rootId = m_tree->AddRoot(TranslationHelper::Tr("devices"), kIconRoot, kIconRoot);
 
     std::map<std::string, wxTreeItemId> pathItems;
-
     for (size_t i = 0; i < m_devices.size(); ++i) {
-        const auto& dev = m_devices[i];
-        wxTreeItemId parentId = m_rootId;
-        if (!dev.group.empty()) {
-            // Split group by "/" to create hierarchical structure
-            std::string group = dev.group;
-            std::string path;
-            size_t pos = 0;
-            while ((pos = group.find('/')) != std::string::npos) {
-                std::string part = group.substr(0, pos);
-                if (!path.empty()) path += "/";
-                path += part;
-
-                if (pathItems.find(path) == pathItems.end()) {
-                    pathItems[path] = m_treeCtrl->AppendItem(parentId, part);
-                }
-                parentId = pathItems[path];
-                // Safely erase: ensure we don't exceed string length
-                if (pos + 1 <= group.length()) {
-                    group.erase(0, pos + 1);
-                } else {
-                    group.clear();
-                }
-            }
-            // Add the last part
-            if (!group.empty()) {
-                if (!path.empty()) path += "/";
-                path += group;
-                if (pathItems.find(path) == pathItems.end()) {
-                    pathItems[path] = m_treeCtrl->AppendItem(parentId, group);
-                }
-                parentId = pathItems[path];
-            }
+        const auto& d = m_devices[i];
+        if (!filter.IsEmpty()) {
+            wxString hay = wxString::FromUTF8(
+                (d.name + " " + d.address + " " + d.username + " " + d.group)).Lower();
+            if (!hay.Contains(filter)) continue;
         }
-        m_treeCtrl->AppendItem(parentId, dev.name, -1, -1, new DeviceTreeItemData(i));
+
+        wxTreeItemId parentId = m_rootId;
+        std::string path;
+        size_t start = 0;
+        const std::string& group = d.group;
+        while (start <= group.length()) {
+            size_t end = group.find('/', start);
+            std::string part = group.substr(start,
+                end == std::string::npos ? std::string::npos : end - start);
+            start = (end == std::string::npos) ? group.length() + 1 : end + 1;
+            if (part.empty()) continue;
+
+            if (!path.empty()) path += "/";
+            path += part;
+            auto it = pathItems.find(path);
+            if (it == pathItems.end()) {
+                wxTreeItemId id = m_tree->AppendItem(parentId, part, kIconGroup, kIconGroup);
+                it = pathItems.emplace(path, id).first;
+            }
+            parentId = it->second;
+        }
+        m_tree->AppendItem(parentId, d.name, kIconDevice, kIconDevice,
+                           new DeviceTreeItemData(i));
     }
-    m_treeCtrl->ExpandAll();
+    m_tree->ExpandAll();
 }
 
 void ConnectionDialog::PopulateForm(const DeviceConfig& device) {
@@ -269,7 +315,10 @@ void ConnectionDialog::PopulateForm(const DeviceConfig& device) {
 
 void ConnectionDialog::OnTreeSelectionChanged(wxTreeEvent& event) {
     wxTreeItemId itemId = event.GetItem();
-    if (!itemId.IsOk() || itemId == m_rootId) {
+    auto* itemData = itemId.IsOk()
+        ? dynamic_cast<DeviceTreeItemData*>(m_tree->GetItemData(itemId)) : nullptr;
+    if (!itemData || itemData->GetIndex() >= m_devices.size()) {
+        // Root or a group — selecting the root is the "new device" entry point.
         m_currentDevice = DeviceConfig();
         PopulateForm(m_currentDevice);
         m_connectButton->Enable(false);
@@ -277,19 +326,10 @@ void ConnectionDialog::OnTreeSelectionChanged(wxTreeEvent& event) {
         return;
     }
 
-    DeviceTreeItemData* itemData = dynamic_cast<DeviceTreeItemData*>(m_treeCtrl->GetItemData(itemId));
-    if (itemData) {
-        size_t index = itemData->GetIndex();
-        if (index < m_devices.size()) {
-            m_currentDevice = m_devices[index];
-            PopulateForm(m_currentDevice);
-            m_connectButton->Enable(true);
-            m_deleteButton->Enable(true);
-        }
-    } else {
-        m_connectButton->Enable(false);
-        m_deleteButton->Enable(false);
-    }
+    m_currentDevice = m_devices[itemData->GetIndex()];
+    PopulateForm(m_currentDevice);
+    m_connectButton->Enable(true);
+    m_deleteButton->Enable(true);
 }
 
 void ConnectionDialog::OnSave(wxCommandEvent& event) {
@@ -416,17 +456,15 @@ void ConnectionDialog::OnCancel(wxCommandEvent& event) {
 }
 
 void ConnectionDialog::OnDelete(wxCommandEvent& event) {
-    wxTreeItemId itemId = m_treeCtrl->GetSelection();
-    if (!itemId.IsOk()) return;
-
-    DeviceTreeItemData* itemData = dynamic_cast<DeviceTreeItemData*>(m_treeCtrl->GetItemData(itemId));
-    if (!itemData) {
-        // Not a device tree item (root or category), cannot delete
+    wxTreeItemId itemId = m_tree->GetSelection();
+    auto* itemData = itemId.IsOk()
+        ? dynamic_cast<DeviceTreeItemData*>(m_tree->GetItemData(itemId)) : nullptr;
+    if (!itemData || itemData->GetIndex() >= m_devices.size()) {
+        // Not a device node (root or group), cannot delete
         return;
     }
 
     size_t index = itemData->GetIndex();
-    if (index >= m_devices.size()) return;
 
     wxString msg = wxString::Format(TranslationHelper::Tr("confirmDeleteDevice"),
                                   wxString::FromUTF8(m_devices[index].name.c_str()));
@@ -489,28 +527,12 @@ void ConnectionDialog::UpdatePasswordFieldVisibility() {
     m_passwordCtrl->Show(!isKeyAuth);
     m_keyTextCtrl->Show(isKeyAuth);
     m_keyBrowseButton->Show(isKeyAuth);
-    Layout();
+    // The controls live in formPanel's grid — re-layout the pane itself; the
+    // dialog-level Layout() only refits the splitter and never reaches here
+    // when the pane size is unchanged.
+    m_formPanel->Layout();
 }
 
-void ConnectionDialog::OnSize(wxSizeEvent& event) {
-    event.Skip();
-    // Force tree control to recalculate its best size and layout to adapt to new width during dragging
-    if (m_treeCtrl) {
-        m_treeCtrl->InvalidateBestSize();
-        m_treeCtrl->Layout();
-        m_treeCtrl->Refresh();
-        
-#ifdef __WXMSW__
-        // On Windows, force the tree control column to expand to fill the available width
-        wxSize treeSize = m_treeCtrl->GetSize();
-        if (treeSize.GetWidth() > 0) {
-            HWND hwndTree = (HWND)m_treeCtrl->GetHandle();
-            if (hwndTree) {
-                // Send TVM_SETCOLUMNWIDTH message to set the column width (TV_FIRST + 35 = 0x1127)
-                ::SendMessage(hwndTree, 0x1127, 0, treeSize.GetWidth() - 20);
-            }
-        }
-#endif
-    }
-    Layout();
+void ConnectionDialog::OnSearch(wxCommandEvent&) {
+    RebuildTree();
 }
