@@ -126,6 +126,7 @@ target_link_libraries(OceanTerm PRIVATE
     crypt32
     comctl32
     rpcrt4
+    advapi32
     wx::core
     wx::base
     wx::gl

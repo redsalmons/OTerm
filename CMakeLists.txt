@@ -226,6 +226,7 @@ else()
             "LINKER:-framework,AppKit"
             "LINKER:-framework,Security"
             "LINKER:-framework,AuthenticationServices"
+            "LINKER:-framework,SystemConfiguration"
         )
         # Re-sign with a stable identity so Keychain ACLs survive rebuilds;
         # ad-hoc signatures change every build and re-prompt for the vault.
