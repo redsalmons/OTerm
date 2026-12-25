@@ -491,6 +491,36 @@ msgstr "有效期至："
 msgid "Perpetual license"
 msgstr "永久授权"
 
+msgid "Pay once, use for life"
+msgstr "一次买断，终身使用"
+
+msgid "No subscription"
+msgstr "永久授权，无需订阅"
+
+msgid "End-to-end encrypted sync"
+msgstr "端到端加密云同步"
+
+msgid "One license across devices"
+msgstr "一份授权，跨设备使用"
+
+msgid "Future Pro updates included"
+msgstr "免费获取后续 Pro 功能更新"
+
+msgid "Welcome to OceanTerm"
+msgstr "欢迎使用 OceanTerm"
+
+msgid "Sign in to purchase or restore Pro"
+msgstr "登录以购买或恢复 Pro 授权"
+
+msgid "OceanTerm never receives your password."
+msgstr "登录密码不会传给 OceanTerm。"
+
+msgid "Account-bound license. Non-transferable. Refunds revoke Pro access."
+msgstr "授权与账号绑定，不可转让。退款后 Pro 授权失效。"
+
+msgid "Privacy policy"
+msgstr "隐私政策"
+
 msgid "Future Pro updates are included."
 msgstr "后续新增 Pro 功能免费获取。"
 

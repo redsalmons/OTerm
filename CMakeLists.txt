@@ -64,6 +64,7 @@ set(SOURCES
     src/GlobalConfig.cpp
     src/License.cpp
     src/AccountPanel.cpp
+    src/UpgradeView.cpp
     src/AccountHttp.cpp
     src/TranslationHelper.cpp
     src/CryptoUtils.cpp

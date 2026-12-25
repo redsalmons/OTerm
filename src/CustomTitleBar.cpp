@@ -623,7 +623,7 @@ void CustomTitleBar::OnUpgrade(wxCommandEvent& event) {
                     wxDefaultPosition, wxDefaultSize,
                     wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
     auto* sizer = new wxBoxSizer(wxVERTICAL);
-    sizer->Add(CreateAccountPanel(&dialog), 1, wxEXPAND | wxALL, 8);
+    sizer->Add(CreateAccountPanel(&dialog), 1, wxEXPAND);
     dialog.SetSizerAndFit(sizer);
     // Fit to the content, but never allow shrinking below it.
     dialog.SetMinSize(dialog.GetSize());

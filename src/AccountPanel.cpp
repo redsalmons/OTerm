@@ -5,6 +5,7 @@
 #include "LicenseIssuer.h"
 #include "SignInIcons.h"
 #include "TranslationHelper.h"
+#include "UpgradeView.h"
 #ifdef OTERM_APPLE_IAP
 #include "IapPurchase.h"
 #include "AppleSignIn.h"
@@ -62,8 +63,9 @@ class AccountPanel final : public wxPanel {
     wxTimer reconnect{this};
     bool refreshing = false;
     bool manualRefresh = false;
-    wxBoxSizer* marketing;
-    wxStaticText* activeTitle;
+    wxBoxSizer* marketing = nullptr;
+    UpgradeView* upgrade = nullptr;
+    wxStaticText* activeTitle = nullptr;
     wxStaticText* status;
     wxButton *github, *google, *microsoft, *apple, *purchase, *refresh, *logout, *cancel;
     std::future<Response> pending;
@@ -126,8 +128,10 @@ class AccountPanel final : public wxPanel {
         const auto access = License::Instance().GetAccess();
         const bool wasActive = active;
         active = access.type != Entitlement::Free;
-        marketing->ShowItems(!active);
-        activeTitle->Show(active);
+        if (marketing) {
+            marketing->ShowItems(!active);
+            activeTitle->Show(active);
+        }
         expiryTimer.Stop();
         wxString text = message;
         if (!busy && (active || !session.empty())) {
@@ -137,7 +141,7 @@ class AccountPanel final : public wxPanel {
                 text += message;
             }
         }
-        const int width = active ? 360 : 600;
+        const int width = marketing ? (active ? 360 : 600) : FromDIP(294);
         status->SetMinSize(wxSize(width, -1));
         status->SetLabelText(text);
         status->Wrap(width);
@@ -161,6 +165,7 @@ class AccountPanel final : public wxPanel {
         refresh->SetLabelText(tr(manualRefresh ? "Refreshing..." : "refresh"));
         logout->Show(!session.empty() && !busy);
         cancel->Show(busy && session.empty());
+        if (upgrade) upgrade->UpdateHeading(active, !session.empty(), busy);
         InvalidateBestSize();
         Layout();
         if (auto* dlg = wxDynamicCast(GetParent(), wxDialog)) {
@@ -387,13 +392,7 @@ class AccountPanel final : public wxPanel {
         std::thread([token] { AccountRequest("/api/v1/auth/logout", "{}", token); }).detach();
     }
 
-public:
-    ~AccountPanel() override {
-        panels.erase(std::remove(panels.begin(), panels.end(), this), panels.end());
-    }
-
-    explicit AccountPanel(wxWindow* parent) : wxPanel(parent) {
-        auto layout = new wxBoxSizer(wxVERTICAL);
+    void AddSummary(wxBoxSizer* layout) {
         marketing = new wxBoxSizer(wxVERTICAL);
         // One label per line keeps each msgid a single line of text.
         // Bullets live in their own sizer: the block is centered while
@@ -434,26 +433,21 @@ public:
         layout->AddStretchSpacer(1);
         auto sep = new wxStaticLine(this);
         layout->Add(sep, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 8);
+    }
+
+    void AddActions(wxWindow* host, wxBoxSizer* layout) {
         auto button = [&](const char* label, auto action,
                           const oterm::SignInIconSet* icon = nullptr) {
-            wxString text = tr(label);
-#ifdef __WXMSW__
-            // wxMSW places the button bitmap at the left edge of the
-            // centered text block, so long labels reach underneath it.
-            // Reserve that space with leading blanks.
-            if (icon) text.Prepend("    ");
-#endif
-            auto b = new wxButton(this, wxID_ANY, text, wxDefaultPosition, wxDefaultSize);
-            if (icon) {
-                b->SetBitmapPosition(wxLEFT);
-                b->SetBitmapMargins(FromDIP(8), 0);
-                b->SetBitmap(SignInBitmap(*icon));
+            auto* b = icon ? new SignInButton(host, tr(label), SignInBitmap(*icon))
+                           : new wxButton(host, wxID_ANY, tr(label));
+            if (upgrade) {
+                if (!icon) b->SetMinSize(FromDIP(wxSize(240, 40)));
+                layout->Add(b, 0, wxEXPAND | wxBOTTOM, FromDIP(10));
+            } else {
+                b->SetMinSize(wxSize(std::max(FromDIP(240), b->GetBestSize().x + FromDIP(16)), -1));
+                layout->Add(b, 0, wxALIGN_CENTER | wxBOTTOM, 8);
             }
-            // Grow with the label/icon (the host dialog refits via Fit),
-            // never smaller than the previous uniform width.
-            b->SetMinSize(wxSize(std::max(FromDIP(240), b->GetBestSize().x + FromDIP(16)), -1));
             b->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
-            layout->Add(b, 0, wxALIGN_CENTER | wxBOTTOM, 8);
             return b;
         };
         github = button("Sign in with GitHub",
@@ -496,8 +490,9 @@ public:
             auto value = price.get().jws;
             if (!value.empty()) {
                 purchase->SetLabelText(tr("Upgrade to Pro") + " - " + wxString::FromUTF8(value));
-                purchase->SetMinSize(wxSize(std::max(FromDIP(240), purchase->GetBestSize().x), -1));
-                Layout();
+                purchase->SetMinSize(wxSize(std::max(FromDIP(240), purchase->GetBestSize().x),
+                                             upgrade ? FromDIP(40) : -1));
+                purchase->GetParent()->Layout();
             }
         }, priceTimer.GetId());
 #else
@@ -511,6 +506,24 @@ public:
         });
         logout = button("Sign out", [this] { SignOut(); });
         cancel = button("cancel", [this] { Idle(tr("Signed out")); });
+    }
+
+public:
+    ~AccountPanel() override {
+        panels.erase(std::remove(panels.begin(), panels.end(), this), panels.end());
+    }
+
+    explicit AccountPanel(wxWindow* parent) : wxPanel(parent) {
+        auto layout = new wxBoxSizer(wxVERTICAL);
+        if (wxDynamicCast(parent, wxDialog)) {
+            upgrade = new UpgradeView(this);
+            layout->Add(upgrade, 1, wxEXPAND);
+            status = upgrade->Status();
+            AddActions(upgrade, upgrade->Actions());
+        } else {
+            AddSummary(layout);
+            AddActions(this, layout);
+        }
         SetSizer(layout);
         Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
             if (IsShownOnScreen() && !pending.valid()) Profile();

@@ -51,21 +51,20 @@ SyncHttpClient::Response AccountRequest(const std::string& path, const std::stri
     return {200, R"({"email":"test@example.org","pro":false})"};
 }
 
-static bool visible(wxPanel* panel, const wxString& label) {
-    for (auto child : panel->GetChildren())
-        if (child->IsShown() && child->GetLabel().Contains(label)) return true;
-    return false;
+static wxWindow* visible(wxWindow* panel, const wxString& label) {
+    for (auto child : panel->GetChildren()) {
+        if (!child->IsShown()) continue;
+        if (child->GetLabel().Contains(label)) return child;
+        if (auto match = visible(child, label)) return match;
+    }
+    return nullptr;
 }
 
 static void click(wxPanel* panel, const wxString& label) {
-    for (auto child : panel->GetChildren()) {
-        if (!child->IsShown() || child->GetLabel() != label) continue;
-        assert(child->IsEnabled());
-        wxCommandEvent event(wxEVT_BUTTON, child->GetId());
-        child->GetEventHandler()->ProcessEvent(event);
-        return;
-    }
-    std::abort();
+    auto child = visible(panel, label);
+    assert(child && child->GetLabel() == label && child->IsEnabled());
+    wxCommandEvent event(wxEVT_BUTTON, child->GetId());
+    child->GetEventHandler()->ProcessEvent(event);
 }
 
 class Probe final : public wxApp {
@@ -113,7 +112,7 @@ public:
                 assert(!visible(panel, "Upgrade to Pro") && !visible(panel, "Restore Purchases"));
                 assert(!visible(panel, "one-time purchase"));
             }
-            assert(dialog->GetTitle() == "OceanTerm Pro" && dialog->GetSize().y < size.y);
+            assert(dialog->GetTitle() == "OceanTerm Pro" && dialog->GetSize() == size);
             rights = {License::Entitlement::Pro};
             notify({"", false, true});
             assert(visible(first, "Perpetual license") && visible(second, "Future Pro updates"));
@@ -123,6 +122,16 @@ public:
             assert(dialog->GetTitle() == "upgradeToPro");
             click(second, "Sign out");
             assert(cached.empty() && !visible(first, "test@example.org") && visible(first, "Sign in with GitHub"));
+            assert(visible(first, "Privacy policy") && !visible(second, "Privacy policy"));
+            int bottom = 0;
+            for (const char* name : {"GitHub", "Google", "Microsoft", "Apple"}) {
+                auto button = visible(first, wxString("Sign in with ") + name);
+                assert(button && button->GetRect().GetLeft() >= first->GetSize().x * 4 / 9);
+                assert(button->GetRect().GetRight() < first->GetSize().x);
+                assert(button->GetPosition().y > bottom);
+                bottom = button->GetRect().GetBottom();
+                assert(bottom < first->GetSize().y);
+            }
             dialog->EndModal(wxID_OK);
         }, check.GetId());
         CallAfter([this, host] {
