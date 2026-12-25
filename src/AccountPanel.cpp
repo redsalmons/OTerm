@@ -318,6 +318,17 @@ class AccountPanel final : public wxPanel {
             } else {
                 ClearAccountLicense();
             }
+#ifdef OTERM_APPLE_IAP
+            // A live sandbox grant reported by the server restores the test
+            // ticket on sign-in; absence clears a stale one.
+            const auto sb = data.find("sandbox");
+            if (sb != data.end()) {
+                const auto ticket = sb->is_object() ? sb->value("ticket", std::string{}) : std::string{};
+                const auto expiry = sb->is_object() ? sb->value("expires_at", int64_t{0}) : int64_t{0};
+                if (!license.SetSandbox(ticket, expiry))
+                    return Idle(tr("License activation failed."));
+            }
+#endif
             wxString notice;
             const auto saved = AccountCache::Load();
             if ((saved.token != session || saved.lid != accountLid || saved.name != name) &&

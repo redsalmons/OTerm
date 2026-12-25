@@ -1,4 +1,4 @@
-import { limited, now, randomToken, sha256Hex, unseal } from "./security.js";
+import { hmac, limited, now, randomToken, sha256Hex, unseal } from "./security.js";
 
 const reply = (data, status = 200) => Response.json(data, {
   status, headers: { "Cache-Control": "no-store" }
@@ -478,6 +478,23 @@ export async function me(env, user) {
     out.pro = !revoked;
     if (!revoked && row.key)
       out.key = await unseal(env, `license:${row.key_lid_hash}`, row.key);
+  }
+  // Sandbox grants live outside the license ledger; surface a live one so a
+  // signed-in test account restores Pro without a StoreKit round-trip. The
+  // ticket is recomputed and checked against the stored hash like verify does.
+  if (!out.pro && env.SANDBOX_DB) {
+    const account = await sha256Hex(user.account_id);
+    const { results } = await env.SANDBOX_DB.prepare(
+      "SELECT transaction_id, ticket_hash, expires_at FROM sandbox_grants " +
+      "WHERE account_hash=? AND revoked=0 AND expires_at>?"
+    ).bind(account, now()).all();
+    for (const grant of results) {
+      const ticket = "SB-" + await hmac(env.STORAGE_KEY, `sandbox:${account}:${grant.transaction_id}`);
+      if (await sha256Hex(ticket) === grant.ticket_hash) {
+        out.sandbox = { ticket, expires_at: grant.expires_at };
+        break;
+      }
+    }
   }
   return reply(out);
 }
