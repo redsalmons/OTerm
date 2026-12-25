@@ -38,6 +38,33 @@ wxString accountName;
 
 wxString tr(const char* text) { return TranslationHelper::Tr(text); }
 
+// Fetch the account's sync-space credentials and join it. Session auth
+// only when the locally held key is bound to THIS account — a key bound
+// to another account (or none) leaves the sandbox ticket to carry it.
+void EnrollSyncCore(const std::string& session, const std::string& accountId) {
+    const auto info = License::Instance().GetInfo();
+    auto ticket = info.bound && info.account == accountId
+        ? std::string{} : License::Instance().SandboxTicket();
+    std::fprintf(stderr, "sync enroll: start account=%s bound=%d ticket=%d\n",
+                 accountId.c_str(), info.bound, !ticket.empty());
+    std::thread([session, ticket] {
+        auto resp = AccountRequest("/api/v1/sync/enroll", "", session, ticket);
+        if (resp.status != 200) {
+            std::fprintf(stderr, "sync enroll: HTTP %d ticket=%d %s\n",
+                         resp.status, !ticket.empty(), resp.body.c_str());
+            return;
+        }
+        try {
+            auto data = json::parse(resp.body);
+            std::string err;
+            if (!SyncEngine::Instance().EnrollAccount(kAccountOrigin,
+                    data.value("ns", ""), data.value("secret", ""),
+                    !ticket.empty(), err))
+                std::fprintf(stderr, "sync enroll: %s\n", err.c_str());
+        } catch (const std::exception&) {}
+    }).detach();
+}
+
 wxBitmapBundle SignInBitmap(const oterm::SignInIconSet& icon) {
     static const bool pngReady = [] {
         if (!wxImage::FindHandler(wxBITMAP_TYPE_PNG))
@@ -350,34 +377,8 @@ class AccountPanel final : public wxPanel {
         }, true);
     }
 
-    // Fetch the account's sync-space credentials and join it. Sandbox
-    // tickets authenticate the enroll instead of a session-bound license.
     void EnrollSync(const std::string& accountId) {
-        auto token = session;
-        // Session auth only when the locally held key is bound to THIS
-        // account — a key bound to another account (or none) leaves the
-        // sandbox ticket to carry the grant.
-        const auto info = License::Instance().GetInfo();
-        auto ticket = info.bound && info.account == accountId
-            ? std::string{} : License::Instance().SandboxTicket();
-        std::fprintf(stderr, "sync enroll: start account=%s bound=%d ticket=%d\n",
-                     accountId.c_str(), info.bound, !ticket.empty());
-        std::thread([token, ticket] {
-            auto resp = AccountRequest("/api/v1/sync/enroll", "", token, ticket);
-            if (resp.status != 200) {
-                std::fprintf(stderr, "sync enroll: HTTP %d ticket=%d %s\n",
-                             resp.status, !ticket.empty(), resp.body.c_str());
-                return;
-            }
-            try {
-                auto data = json::parse(resp.body);
-                std::string err;
-                if (!SyncEngine::Instance().EnrollAccount(kAccountOrigin,
-                        data.value("ns", ""), data.value("secret", ""),
-                        !ticket.empty(), err))
-                    std::fprintf(stderr, "sync enroll: %s\n", err.c_str());
-            } catch (const std::exception&) {}
-        }).detach();
+        EnrollSyncCore(session, accountId);
     }
 
     void ClearAccountLicense() {
@@ -587,3 +588,37 @@ public:
 }
 
 wxPanel* CreateAccountPanel(wxWindow* parent) { return new AccountPanel(parent); }
+
+// Headless sign-in restore for launch: validate the cached session, restore
+// license/sandbox state, then enroll into the account's sync space. Panels
+// still run their own Profile() for display when they open.
+void RestoreAccountSession() {
+    const auto stored = AccountCache::Load();
+    if (stored.token.empty()) return;
+    session = stored.token;
+#ifdef OTERM_APPLE_IAP
+    Iap::SetSession(session);
+#endif
+    const auto token = session;
+    std::thread([token] {
+        auto resp = AccountRequest("/api/v1/me", "", token, "");
+        if (resp.status != 200) return;
+        try {
+            auto data = json::parse(resp.body);
+            auto& license = License::Instance();
+            if (data.at("pro").get<bool>()) {
+                const auto key = data.at("key").get<std::string>();
+                std::string error;
+                if (key != license.Key())
+                    license.Set(key, data.at("id").get<std::string>(), token, error);
+            }
+            const auto sb = data.find("sandbox");
+            if (sb != data.end() && sb->is_object())
+                license.SetSandbox(sb->value("ticket", std::string{}),
+                                   sb->value("expires_at", int64_t{0}));
+            if ((data.at("pro").get<bool>() || !license.SandboxTicket().empty()) &&
+                !SyncState::Instance().Joined())
+                EnrollSyncCore(token, data.at("id").get<std::string>());
+        } catch (const std::exception&) {}
+    }).detach();
+}

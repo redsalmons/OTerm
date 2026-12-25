@@ -1,5 +1,4 @@
 #include "SettingsDialog.h"
-#include "AccountPanel.h"
 #include "MonospaceFontDialog.h"
 #include "TranslationHelper.h"
 #include "GlobalConfig.h"
@@ -123,7 +122,6 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
     // Tab 3: Sync
     // -------------------------------------------------------------
     notebook->AddPage(CreateSyncPanel(notebook), TranslationHelper::Tr("sync"));
-    notebook->AddPage(CreateAccountPanel(notebook), TranslationHelper::Tr("Account"));
 
     // Add notebook to dialog sizer
     mainSizer->Add(notebook, 1, wxEXPAND | wxALL, 10);
@@ -236,15 +234,17 @@ wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
     m_syncJoinHint->Wrap(360);
     sizer->Add(m_syncJoinHint, 0, wxEXPAND | wxALL, 10);
 
-    // Member section — visible only inside a space
+    // Member section — visible only inside a space. The device list is a
+    // two-column grid: identity (name + fingerprint) | action.
     m_syncMemberSizer = new wxBoxSizer(wxVERTICAL);
-    m_syncMembersText = new wxTextCtrl(m_syncPanel, wxID_ANY, "",
-        wxDefaultPosition, wxSize(-1, 110),
-        wxTE_MULTILINE | wxTE_READONLY);
-    m_syncMemberSizer->Add(m_syncMembersText, 1, wxEXPAND | wxALL, 5);
-
-    m_syncApproveSizer = new wxBoxSizer(wxVERTICAL);
-    m_syncMemberSizer->Add(m_syncApproveSizer, 0, wxEXPAND);
+    m_syncDeviceList = new wxScrolledWindow(m_syncPanel, wxID_ANY,
+        wxDefaultPosition, wxSize(-1, 130), wxVSCROLL | wxBORDER_THEME);
+    m_syncDeviceList->SetScrollRate(0, 10);
+    m_syncDeviceList->SetBackgroundColour(m_syncPanel->GetBackgroundColour());
+    m_syncDeviceGrid = new wxFlexGridSizer(2, 6, 12);
+    m_syncDeviceGrid->AddGrowableCol(0, 1);
+    m_syncDeviceList->SetSizer(m_syncDeviceGrid);
+    m_syncMemberSizer->Add(m_syncDeviceList, 1, wxEXPAND | wxALL, 5);
 
     wxBoxSizer* btnSizer = new wxBoxSizer(wxHORIZONTAL);
 
@@ -255,18 +255,6 @@ wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
         UpdateSyncPanel();
     });
     btnSizer->Add(syncNowBtn, 0, wxALL, 5);
-
-    wxButton* leaveBtn = new wxButton(m_syncPanel, wxID_ANY,
-                                      TranslationHelper::Tr("syncLeave"));
-    leaveBtn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-        if (wxMessageBox(TranslationHelper::Tr("syncLeaveConfirm"),
-                         TranslationHelper::Tr("syncLeave"),
-                         wxYES_NO | wxICON_QUESTION, this) == wxYES) {
-            SyncEngine::Instance().LeaveSpace();
-            UpdateSyncPanel();
-        }
-    });
-    btnSizer->Add(leaveBtn, 0, wxALL, 5);
     m_syncMemberSizer->Add(btnSizer, 0, wxALIGN_RIGHT);
     sizer->Add(m_syncMemberSizer, 1, wxEXPAND | wxALL, 5);
 
@@ -300,58 +288,46 @@ void SettingsDialog::UpdateSyncPanel() {
     m_syncMemberSizer->ShowItems(joined);
 
     if (joined) {
-        wxString lines;
         const std::string selfPub = st.PublicB64();
-        for (const auto& m : eng.MembersSnapshot()) {
-            std::string fp = CryptoUtils::PubkeyFingerprint(
-                CryptoUtils::Base64Decode(m.pubkey));
-            wxString name = m.name.empty()
-                ? wxString::FromUTF8(fp.c_str())
-                : wxString::FromUTF8(m.name.c_str());
-            lines += name + "  [" + wxString::FromUTF8(fp.substr(0, 8)) + "]";
-            if (m.pubkey == selfPub)
-                lines += " (" + TranslationHelper::Tr("syncThisDevice") + ")";
-            lines += "\n";
-        }
-        m_syncMembersText->SetValue(lines);
-
-        // Pending members need a manual approve — that click is the gate
-        // keeping injected (e.g. stolen-account) devices out.
-        m_syncApproveSizer->Clear(true);
-        for (const auto& m : eng.PendingSnapshot()) {
+        m_syncDeviceGrid->Clear(true);
+        auto addRow = [this, &selfPub](const SyncMember& m, bool pending) {
             const std::string fp = CryptoUtils::PubkeyFingerprint(
                 CryptoUtils::Base64Decode(m.pubkey));
-            wxString name = m.name.empty()
+            const bool self = m.pubkey == selfPub;
+            wxString label = (m.name.empty()
                 ? wxString::FromUTF8(fp.substr(0, 8).c_str())
-                : wxString::FromUTF8(m.name.c_str());
-            wxString label = name + (m.pubkey == selfPub
-                ? "  " + TranslationHelper::Tr("syncPending")
-                : "  " + TranslationHelper::Tr("syncApproveAsk"));
-            auto* row = new wxBoxSizer(wxHORIZONTAL);
-            row->Add(new wxStaticText(m_syncPanel, wxID_ANY, label),
-                     1, wxALIGN_CENTER_VERTICAL | wxALL, 5);
-            if (m.pubkey != selfPub) {
+                : wxString::FromUTF8(m.name.c_str()))
+                + "  [" + wxString::FromUTF8(fp.substr(0, 8)) + "]";
+            if (self)
+                label += " (" + TranslationHelper::Tr("syncThisDevice") + ")";
+            m_syncDeviceGrid->Add(
+                new wxStaticText(m_syncDeviceList, wxID_ANY, label),
+                1, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 6);
+            // Pending devices need a manual approve — that click is the gate
+            // keeping injected (e.g. stolen-account) devices out.
+            if (!pending) {
+                m_syncDeviceGrid->Add(new wxStaticText(m_syncDeviceList, wxID_ANY, ""),
+                                      0, wxALL, 5);
+            } else if (self) {
+                m_syncDeviceGrid->Add(new wxStaticText(m_syncDeviceList, wxID_ANY,
+                                      TranslationHelper::Tr("syncPending")),
+                                      0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
+            } else {
                 const std::string key = m.pubkey;
-                auto* yes = new wxButton(m_syncPanel, wxID_ANY,
+                auto* yes = new wxButton(m_syncDeviceList, wxID_ANY,
                                          TranslationHelper::Tr("syncApprove"));
                 yes->Bind(wxEVT_BUTTON, [this, key](wxCommandEvent&) {
                     SyncEngine::Instance().ApproveMember(key);
                     UpdateSyncPanel();
                 });
-                auto* no = new wxButton(m_syncPanel, wxID_ANY,
-                                        TranslationHelper::Tr("syncDeny"));
-                no->Bind(wxEVT_BUTTON, [this, key](wxCommandEvent&) {
-                    SyncEngine::Instance().RemoveMember(key);
-                    UpdateSyncPanel();
-                });
-                row->Add(yes, 0, wxALL, 5);
-                row->Add(no, 0, wxALL, 5);
+                m_syncDeviceGrid->Add(yes, 0, wxALIGN_CENTER_VERTICAL | wxALL, 2);
             }
-            m_syncApproveSizer->Add(row, 0, wxEXPAND);
-        }
+        };
+        for (const auto& m : eng.MembersSnapshot()) addRow(m, false);
+        for (const auto& m : eng.PendingSnapshot()) addRow(m, true);
+        m_syncDeviceList->FitInside();
     }
     m_syncPanel->Layout();
-    m_syncPanel->FitInside();
 }
 
 

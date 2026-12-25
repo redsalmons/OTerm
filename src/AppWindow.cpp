@@ -16,6 +16,7 @@
 #include "MacFolderAccess.h"
 #endif
 #include "DeviceConfig.h"
+#include "AccountPanel.h"
 #include "sync/SyncEngine.h"
 #include "sync/SyncState.h"
 #include "TermGLCanvas.h"
@@ -345,6 +346,7 @@ bool MyApp::OnInit() {
 #endif
         frame->Show(true);
         frame->Raise();
+        RestoreAccountSession();
         UrlScheme::Listen(frame);
         SSH_LOG("Main window created and shown with DPI scale: " << dpiScale << ", size: " << initialSize.GetWidth() << "x" << initialSize.GetHeight());
         return true;

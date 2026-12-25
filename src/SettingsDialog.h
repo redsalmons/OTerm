@@ -8,6 +8,7 @@
 #include <wx/textctrl.h>
 #include <wx/stattext.h>
 #include <wx/checkbox.h>
+#include <wx/scrolwin.h>
 #include <wx/sizer.h>
 
 class SettingsDialog : public wxDialog {
@@ -28,8 +29,8 @@ private:
     wxStaticText* m_syncStatusText = nullptr;
     wxStaticText* m_syncJoinHint = nullptr;
     wxCheckBox* m_syncEnableCheck = nullptr;
-    wxTextCtrl* m_syncMembersText = nullptr;
-    wxSizer* m_syncApproveSizer = nullptr;
+    wxScrolledWindow* m_syncDeviceList = nullptr;
+    wxFlexGridSizer* m_syncDeviceGrid = nullptr;
     wxSizer* m_syncMemberSizer = nullptr;
 
     wxPanel* CreateSyncPanel(wxWindow* parent);
