@@ -15,11 +15,11 @@ Errors: `{"error": "<code>"}` with appropriate HTTP status.
 
 | Term | Meaning |
 |---|---|
-| `ns` | Namespace id — 32-char lowercase hex (16 random bytes). Identifies a sync space. |
-| `sync_secret` | Bearer credential — random string (16–128 chars). Grants read/write to the space. |
+| `ns` | Namespace id — 32-char lowercase hex. For account spaces it is derived server-side as `SHA256("sync:" + account_id)`. |
+| `sync_secret` | Bearer credential (16–128 chars). Grants read/write to the space. For account spaces the server derives it as `HMAC-SHA256(sync_key, "sync:" + account_id)` and hands it out via enrollment (§1.2). |
 | `license_key` | Signed license token — gates space creation on hosted deployments (see §1.1). |
+| `account_id` | Immutable internal account id (`provider:subject` of the first login, AUTH.md). Login-identity migration relinks `oauth_identities` only — `account_id`, and therefore the sync space, never change. |
 | object | Named JSON blob per space: `manifest`, `keys`, `devices`, `settings` |
-| pairing code | One-time short code (`XXXX-XXXX`) exchanged for a pairing payload |
 
 **Authentication**: every namespaced request carries header
 
@@ -117,6 +117,30 @@ Errors:
 The server stores only `SHA256(lid)` and the bound `ns` — no identity,
 no plaintext keys.
 
+### 1.2 Account enrollment (hosted deployments)
+
+Account holders never create a `ns`/`secret` themselves — the server
+issues them. `GET /api/v1/sync/enroll` with a valid session
+(`Authorization: Bearer <session>`):
+
+1. Resolve `account_id` from the session; require a Pro entitlement —
+   i.e. a license bound to this account whose Ed25519 signature
+   verifies under `LICENSE_PUBKEY` (`payload ‖ account_id`, §1.1).
+   A purchase record alone is not sufficient — the license *signature*
+   must verify. Else `403 license_required`.
+2. Derive `ns` and `secret` deterministically from the account id.
+3. Ensure the space exists: insert the `spaces` row if absent; if the
+   row exists with a different `secret_hash` (pre-registration squat),
+   the account is authoritative for its derived `ns` — rebind it.
+4. Respond `{ "ns": "...", "secret": "..." }`.
+
+Every device signed into the same account receives identical
+credentials and lands in the same space — no pairing exchange exists.
+The secret only gates access to ciphertext blobs; E2E encryption is
+unchanged (§3).
+
+Errors: `401 unauthorized` (no/expired session) | `403 license_required`.
+
 ## 2. Endpoints
 
 ### `GET /api/v1/{ns}/manifest`
@@ -161,33 +185,17 @@ Read/write an object. `name ∈ {devices, settings, keys}`.
 Readers therefore always see either a complete old state or a complete new
 state.
 
-### `POST /api/v1/pair`
+### `GET /api/v1/sync/enroll`
 
-Creates a one-time pairing code. Requires `X-OT-Secret` for `{ns}`.
+Account-session only (no `X-OT-Secret`). Returns `{ns, secret}` for the
+caller's account space; creates/rebinds the space as needed. See §1.2.
+Rate-limited per account.
 
-```json
-Request:  { "ns": "<32-hex>", "payload": "<client-defined string, ≤8KB>" }
-Response: { "code": "K7F2-9QX3", "expires_in": 600 }
-```
+### `POST /api/v1/sync/reset` — reserved
 
-The Worker receives `{ns, secret, founder_fp, inviter_pubkey}` in the
-client-defined payload over HTTPS. D1 stores only a keyed code digest and
-an AES-GCM envelope authenticated against that digest and the expiry.
-This protects a D1 snapshot, not a compromised Worker. See AUTH.md for setup.
-
-### `POST /api/v1/claim`
-
-Exchanges a pairing code for its payload. Unauthenticated (the code is the
-credential); rate-limited per IP (20/min).
-
-```json
-Request:  { "code": "K7F2-9QX3" }
-Response: { "payload": "..." }
-Errors:   404 invalid_code  |  429 rate_limited
-```
-
-Claim is atomic: a live record can be claimed exactly once; expired records
-are rejected.
+Account-session only. Deletes all objects of the caller's account
+space so the next sync re-founds it. Escape hatch for "every endorsed
+device lost, replacement stuck pending" (no member remains to approve).
 
 ### `POST /api/v1/rotate` — reserved (v2)
 
@@ -206,9 +214,9 @@ Secret rotation for member removal. Not implemented in v1.
 4. PUT manifest (X-OT-Expected = old)   → 409 → go to 1 (retry once)
 ```
 
-The very first write of a new space MUST carry `X-OT-License` (§1.1).
-Clients should send the header on step 3/4 of the first push and on
-`POST /api/v1/pair` until the space exists; servers ignore it afterwards.
+The very first write of a new space MUST carry `X-OT-License` (§1.1);
+servers ignore it afterwards. Account enrollments (§1.2) create the
+`spaces` row directly, so the gate only fires for self-managed spaces.
 
 ### Pull
 
@@ -228,28 +236,14 @@ Clients should send the header on step 3/4 of the first push and on
 
 See `docs/OTERM_SYNC_DESIGN.md` for the full client design.
 
-## 4. Pairing payload format (client convention)
-
-```json
-{
-  "ns": "<32-hex>",
-  "secret": "<sync_secret>",
-  "founder_fp": "<sha256(founder pubkey)[:16] hex>",
-  "inviter_pubkey": "<rsa public key, base64/PEM>",
-  "server": "https://oterm-sync.example.workers.dev"
-}
-```
-
-## 5. Limits
+## 4. Limits
 
 | Item | Limit |
 |---|---|
 | Object size | 1 MB |
 | Manifest size | 64 KB |
-| Pairing payload | 8 KB |
-| Pairing code TTL | 600 s, one-time |
-| Claim rate | 20 / IP / minute |
+| Enroll rate | 20 / account / minute |
 | ns format | `^[0-9a-f]{32}$` |
 | Secret length | 16–128 chars |
-| Spaces per license | 1 (hosted deployments only) |
+| Spaces per account | 1 (hosted deployments) |
 | License key format | `OT-<base32(payload)>-<base32(ed25519 sig)>` |

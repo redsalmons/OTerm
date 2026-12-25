@@ -15,9 +15,6 @@ public:
     virtual bool GetObject(const std::string& name, std::string& bodyOut) = 0;
     virtual bool PutObject(const std::string& name, const std::string& body) = 0;
 
-    virtual bool CreatePairCode(const std::string& payload, std::string& codeOut) = 0;
-    virtual bool ClaimPairCode(const std::string& code, std::string& payloadOut) = 0;
-
     virtual int  LastHttpStatus() const = 0;
     virtual std::string LastError() const = 0;
 

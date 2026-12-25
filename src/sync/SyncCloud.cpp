@@ -60,33 +60,4 @@ bool SyncCloud::PutObject(const std::string& name, const std::string& body) {
     return DoJson("PUT", "/api/v1/" + m_ns + "/obj/" + name, body, ignored);
 }
 
-bool SyncCloud::CreatePairCode(const std::string& payload, std::string& codeOut) {
-    std::lock_guard<std::mutex> lk(m_mtx);
-    json req = {{"ns", m_ns}, {"payload", payload}};
-    std::string respBody;
-    if (!DoJson("POST", "/api/v1/pair", req.dump(), respBody)) return false;
-    try {
-        codeOut = json::parse(respBody).value("code", "");
-    } catch (...) {
-        m_lastError = "bad pair response";
-        return false;
-    }
-    return !codeOut.empty();
-}
 
-bool SyncCloud::ClaimPairCode(const std::string& code, std::string& payloadOut) {
-    std::lock_guard<std::mutex> lk(m_mtx);
-    json req = {{"code", code}};
-    // /api/v1/claim is outside the namespace; secret is not required
-    auto resp = m_http.Request("POST", "/api/v1/claim", AuthHeaders(), req.dump());
-    m_lastStatus = resp.status;
-    m_lastError = resp.error;
-    if (resp.status < 200 || resp.status >= 300) return false;
-    try {
-        payloadOut = json::parse(resp.body).value("payload", "");
-    } catch (...) {
-        m_lastError = "bad claim response";
-        return false;
-    }
-    return !payloadOut.empty();
-}

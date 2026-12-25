@@ -2,18 +2,20 @@
 
 ## Deployment checklist (implemented security controls)
 
-Checkout creation and automatic sync enrollment are not implemented.
-A queued purchase is **not** a Pro grant.
+Checkout creation is not implemented. A queued purchase is **not** a
+Pro grant. Sync spaces are account-derived (SPEC §1.2 enroll); the old
+pairing-code exchange was removed.
 
 1. Apply `schema.sql` before switching Workers. Set `STORAGE_KEY` as a
    Worker secret (32 random bytes encoded as 64 hex digits, independent
    per deployment). Back it up separately from D1. Do not replace it
    without re-encrypting existing rows. Never use the issuer key here.
-2. Existing deployments: stop issuing pairing codes for 10 minutes before
-   cutover or ask users to regenerate them. Old codes will not work.
-   Run `POST /api/v1/admin/keys/migrate` with `X-Admin-Token` until `migrated`
-   is zero (25 rows per call). Old backups may still contain plaintext.
-   New imports and pairing payloads use AES-GCM with row-specific AAD.
+   The same `STORAGE_KEY` is the HMAC key used to derive account sync
+   secrets (SPEC §1.2) — rotating it invalidates all account sync
+   credentials.
+2. Run `POST /api/v1/admin/keys/migrate` with `X-Admin-Token` until
+   `migrated` is zero (25 rows per call). Old backups may still contain
+   plaintext. New imports use AES-GCM with row-specific AAD.
    The Worker sees plaintext during processing; this protects D1 at rest,
    not a compromised Worker or an authorized export.
 3. Set distinct Worker secrets `ADMIN_TOKEN` and `EXPORT_TOKEN`. Export
@@ -40,13 +42,14 @@ connections are refused at the TLS handshake, before HTTP.
 ```
                  ┌─────────────────────────── Cloudflare ───────────────────────────┐
   app ─────────→ │ cfserver Worker                                                  │
-                 │   /api/v1/authorize /api/v1/blob /api/v1/pair ...   sync (SPEC.md)            │
+                 │   /api/v1/{ns}/manifest /{ns}/obj/*         sync blobs (SPEC.md)      │
+                 │   /api/v1/sync/enroll                       account sync credentials  │
                  │   /api/v1/auth/login|logout               OAuth + password login      │
                  │   /api/v1/me /api/v1/me/devices               entitlements & devices      │
                  │   /api/v1/activate /api/v1/status             device bindings (app)       │
                  │   /api/v1/iap/verify                      MAS StoreKit receipts       │
                  │   /api/v1/iap/checkout + /webhook/creem      Creem payment → key         │
-                 │ D1: blobs pairs license_spaces users sessions licenses            │
+                 │ D1: spaces objects license_spaces users sessions licenses          │
                  │     activations                                                 │
                  └───────────────┬──────────────────────────────────────────────────┘
                                  │ HTTPS + Access service token
@@ -64,8 +67,8 @@ connections are refused at the TLS handshake, before HTTP.
 
 ## Roles
 
-- **cfserver** — everything public-facing: sync blobs, pairing, accounts,
-  purchase webhook, key delivery, ns binding.
+- **cfserver** — everything public-facing: sync blobs, sync enrollment,
+  accounts, purchase webhook, key delivery, ns binding.
   Verifies `OT-` signatures locally with `LICENSE_PUBKEY`. Never sees
   the issuer private key.
 - **licserver** — signing oracle on a public endpoint gated by mTLS:
@@ -291,6 +294,25 @@ is reinstalled).
   `409 wrong_account`; an unbound key with no recorded owner gets
   **claimed** (`licenses.account_id` + `users.key_lid_hash` set) —
   gift/Console-minted keys become bound this way.
+
+### Login-identity migration — relay, not sharing
+
+An account may replace its login identity (e.g. Microsoft → Google),
+one at a time. `account_id` is minted from the *first* identity's
+`provider:subject` and then treated as an **opaque immutable id** —
+it never changes for the account's lifetime.
+
+- `oauth_identities` is the only mutable binding: migration deletes the
+  old `(provider, subject)` row and inserts the new one, atomically.
+  One row per account ⇒ exactly one active login identity.
+- Everything keyed by `account_id` survives untouched: bound license
+  signatures, purchases, activations, sessions, and the sync space
+  (`ns` derives from `account_id`, SPEC §1.2).
+- The migrated-away provider can no longer sign in — its
+  `oauth_identities` row is gone and a fresh login under it provisions
+  a *new, empty* account.
+- Optional hardening: on migration, delete all existing sessions so
+  stale devices are forced to re-authenticate.
 
 ### Sync space creation (unchanged semantics)
 

@@ -18,12 +18,14 @@ class SyncEngine {
 public:
     static SyncEngine& Instance();
 
-    // Space lifecycle
-    bool CreateSpace(const std::string& serverUrl, std::string& errOut);
-    bool JoinSpace(const std::string& serverUrl, const std::string& code,
-                   std::string& errOut);
+    // Space lifecycle — the account is the space (cfserver/SPEC.md §1.2).
+    // EnrollAccount takes the {ns, secret} issued by /sync/enroll: an
+    // unclaimed space is founded by this device, an existing one is joined
+    // as a pending member awaiting manual endorsement.
+    bool EnrollAccount(const std::string& serverUrl, const std::string& ns,
+                       const std::string& secret, std::string& errOut);
     bool LeaveSpace();
-    bool CreatePairCode(std::string& codeOut);
+    bool ApproveMember(const std::string& pubkeyB64);
     bool RemoveMember(const std::string& pubkeyB64);
 
     // Sync control (UI thread safe)

@@ -10,7 +10,7 @@
  * API: see SPEC.md
  */
 
-import { limited, now as epoch, pairId, seal, sha256Hex, unseal } from "./security.js";
+import { hmac, limited, now as epoch, seal, sha256Hex, unseal } from "./security.js";
 import { hexToBytes, parseLicenseKey, readLicensePayload } from "./license.js";
 import { appleCallback, applePoll, appleStart, deactivate, devices, githubCallback, githubPoll, githubStart, googleCallback, googlePoll, googleStart, issueSession, logout, me, microsoftCallback, microsoftPoll, microsoftStart, oauth } from "./accounts.js";
 import { purchase, purchaseAccount, iapDone } from "./purchase.js";
@@ -18,9 +18,7 @@ import { drainMintQueue } from "./mint.js";
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MAX_OBJECT_BYTES = 1024 * 1024;        // 1 MB per object
-const PAIR_TTL_SECONDS = 600;                // pairing code lifetime
-const CLAIM_MAX_PER_MINUTE = 20;             // per-IP claim rate limit
-const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
+const ENROLL_MAX_PER_MINUTE = 20;            // per-account enroll rate limit
 const OBJECT_NAMES = new Set(["devices", "settings", "keys"]);
 const NS_PATTERN = /^[0-9a-f]{32}$/;
 
@@ -95,14 +93,6 @@ async function authorize(env, request, ns) {
   return null;
 }
 
-function randomCode() {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  let code = "";
-  for (const b of bytes) code += CODE_ALPHABET[b % CODE_ALPHABET.length];
-  return code.slice(0, 4) + "-" + code.slice(4);
-}
-
 async function readObject(env, ns, name) {
   const row = await env.DB.prepare(
     "SELECT body, updated_at FROM objects WHERE ns = ? AND name = ?"
@@ -172,46 +162,58 @@ async function handlePutObject(env, request, ns, name) {
   return respond({ ok: true });
 }
 
-async function handlePair(env, request) {
-  let data;
-  try { data = await request.json(); } catch { return fail("bad_json", 400); }
-  const { ns, payload } = data || {};
-  if (typeof ns !== "string" || !NS_PATTERN.test(ns)) return fail("bad_ns", 400);
-  if (typeof payload !== "string" || payload.length > 8192) return fail("bad_payload", 400);
-  const denied = await authorize(env, request, ns);
-  if (denied) return denied;
+// ---------- sync enrollment (SPEC §1.2) ----------
 
-  const expires = Math.floor(Date.now() / 1000) + PAIR_TTL_SECONDS;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = randomCode();
-    const id = await pairId(env, code);
-    const encrypted = await seal(env, `pair:${id}:${expires}`, payload);
-    const result = await env.DB.prepare(
-      "INSERT OR IGNORE INTO pairs (code, payload, expires_at) VALUES (?, ?, ?)"
-    ).bind(id, encrypted, expires).run();
-    if (result.meta.changes === 1) {
-      return respond({ code, expires_in: PAIR_TTL_SECONDS });
-    }
-  }
-  return fail("retry", 500);
+/**
+ * Derive and register the caller's space, then hand out its credentials.
+ * `subject` is account_id (or `sb:<account_hash>` for sandbox spaces); the
+ * account is authoritative for its derived ns — a squatter's registration
+ * is rebound here.
+ */
+async function enrollIssue(env, subject, lidHash = null) {
+  const ns = (await sha256Hex(`sync:${subject}`)).slice(0, 32);
+  const secret = await hmac(env.STORAGE_KEY, `sync:${subject}`);
+  const now = epoch();
+  const stmts = [env.DB.prepare(
+    `INSERT INTO spaces(ns, secret_hash, created_at) VALUES(?,?,?)
+     ON CONFLICT(ns) DO UPDATE SET secret_hash=excluded.secret_hash`
+  ).bind(ns, await sha256Hex(secret), now)];
+  if (lidHash) stmts.push(env.DB.prepare(
+    "INSERT OR IGNORE INTO license_spaces(lid_hash, ns, bound_at) VALUES(?,?,?)"
+  ).bind(lidHash, ns, now));
+  await env.DB.batch(stmts);
+  return respond({ ns, secret });
 }
 
-async function handleClaim(env, request) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  if (await limited(env, `claim:${ip}`, CLAIM_MAX_PER_MINUTE, 60)) return fail("rate_limited", 429);
+/**
+ * GET /api/v1/sync/enroll — session-authed (or sandbox ticket): verify the
+ * account's license signature, then issue the space's {ns, secret}.
+ */
+async function syncEnroll(env, request) {
+  // Sandbox ticket: identity is the grant's account_hash and the space
+  // lives in SANDBOX_DB — env was already swapped by the ticket router.
+  if (env.sandboxOwner)
+    return enrollIssue(env, `sb:${env.sandboxOwner}`);
 
-  let data;
-  try { data = await request.json(); } catch { return fail("bad_json", 400); }
-  const { code } = data || {};
-  if (typeof code !== "string" || code.length > 16) return fail("bad_code", 400);
+  const user = await session(env, request);
+  if (!user) return fail("unauthorized", 401);
+  if (await limited(env, `enroll:${await sha256Hex(user.account_id)}`,
+                   ENROLL_MAX_PER_MINUTE, 60))
+    return fail("rate_limited", 429);
 
-  // Atomic one-time claim: only a live record can be deleted, and only once.
-  const id = await pairId(env, code.toUpperCase());
+  // Space creation is license-signature gated: the account's bound key
+  // must verify payload‖account_id under LICENSE_PUBKEY (SPEC §1.1).
+  if (!env.LICENSE_PUBKEY) return fail("license_required", 401);
   const row = await env.DB.prepare(
-    "DELETE FROM pairs WHERE code = ? AND expires_at > ? RETURNING payload, expires_at"
-  ).bind(id, epoch()).first();
-  if (!row) return fail("invalid_code", 404);
-  return respond({ payload: await unseal(env, `pair:${id}:${row.expires_at}`, row.payload) });
+    `SELECT l.lid_hash, l.key FROM users u
+      JOIN licenses l ON l.lid_hash = u.key_lid_hash
+     WHERE u.account_id = ?`).bind(user.account_id).first();
+  if (!row?.key) return fail("license_required", 403);
+  const raw = await unseal(env, `license:${row.lid_hash}`, row.key);
+  const lic = await parseLicenseKey(raw, env.LICENSE_PUBKEY, user.account_id);
+  if (!lic) return fail("license_required", 403);
+  if (await revoked(env, lic)) return fail("revoked", 403);
+  return enrollIssue(env, user.account_id, lic.lidHash);
 }
 
 // ---------- admin (operator / self-hosted admin, X-Admin-Token) ----------
@@ -460,15 +462,6 @@ async function handleAdminBind(env, request) {
   return respond({ ok: true, account_id: accountId, lid_hash: lidHash.toLowerCase() });
 }
 
-async function lazyCleanup(env) {
-  // Cheap probabilistic cleanup of expired pairing records.
-  if (Math.random() < 0.05) {
-    await env.DB.prepare(
-      "DELETE FROM pairs WHERE expires_at <= ?"
-    ).bind(Math.floor(Date.now() / 1000)).run();
-  }
-}
-
 /** Public informational page (landing, privacy). OAuth consent screens link here. */
 const page = (title, body) => new Response(
   `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -545,7 +538,7 @@ export default {
       const ticket = request.headers.get("X-OT-License");
       if (ticket?.startsWith("SB-")) {
         if (!env.SANDBOX_DB || !/^SB-[a-f0-9]{64}$/.test(ticket) ||
-            !(NS_PATTERN.test(rest[0]) || path === "/pair" || path === "/claim"))
+            !(NS_PATTERN.test(rest[0]) || path === "/sync/enroll"))
           return fail("license_invalid", 403);
         const grant = await env.SANDBOX_DB.prepare(`SELECT account_hash FROM sandbox_grants
           WHERE ticket_hash=? AND revoked=0 AND expires_at>?`)
@@ -568,6 +561,7 @@ export default {
         if (path === "/me") return await me(env, await session(env, request));
         if (path === "/me/devices")
           return await devices(env, await session(env, request));
+        if (path === "/sync/enroll") return await syncEnroll(env, request);
       }
       if (method === "POST") {
         if (path === "/auth/login") return await login(env, request);
@@ -585,8 +579,6 @@ export default {
         if (path === "/webhook/creem" || path === "/iap/verify" ||
             path === "/iap/checkout" || path === "/webhook/apple")
           return await purchase(env, request, session);
-        if (path === "/pair") return await handlePair(env, request);
-        if (path === "/claim") return await handleClaim(env, request);
       }
 
       if (rest[0] === "admin") {
@@ -613,8 +605,6 @@ export default {
         const ns = rest[0];
         const denied = await authorize(env, request, ns);
         if (denied) return denied;
-        await lazyCleanup(env);
-
         if (rest[1] === "manifest" && rest.length === 2) {
           if (method === "GET") return await handleGetManifest(env, request, ns);
           if (method === "PUT") return await handlePutManifest(env, request, ns);
@@ -636,9 +626,6 @@ export default {
   async scheduled(event, env) {
     await env.DB.prepare("DELETE FROM claim_attempts WHERE window_start <= ?").bind(epoch() - 300).run();
     await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(epoch()).run();
-    await env.DB.prepare(
-      "DELETE FROM pairs WHERE expires_at <= ?"
-    ).bind(Math.floor(Date.now() / 1000)).run();
     await drainMintQueue(env);
   },
 };

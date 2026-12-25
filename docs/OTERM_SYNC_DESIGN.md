@@ -1,14 +1,14 @@
 # OTerm 用户配置同步设计
 
 > 状态：设计定稿，待实施
-> 版本：v1
-> 关联文档：`OTERM_COMMERCIAL_STRATEGY.md`（Private Sync 商业定位）
+> 版本：v2（空间凭证改为账号派生 enroll，配对码废弃；E2EE 不变）
+> 关联文档：`OTERM_COMMERCIAL_STRATEGY.md`（Private Sync 商业定位）、`cfserver/AUTH.md`（账号体系）
 
 ---
 
 ## 1. 目标与范围
 
-在多台设备（macOS / Windows / Linux）之间自动同步用户配置，**零注册、零第三方依赖、端到端加密**。
+在多台设备（macOS / Windows / Linux）之间自动同步用户配置，**以 OTerm 账号为实体、零配对操作、端到端加密**。
 
 ### 同步内容（第一版）
 
@@ -27,8 +27,8 @@
 
 ### 非目标
 
-- 官方账号体系（无邮箱注册、无用户数据库）
 - 实时协作（同步是配置层，不是会话层）
+- 无账号/自建服务器同步（v2 起同步仅面向官方账号；自建场景不在本版范围）
 
 ---
 
@@ -51,8 +51,8 @@
 
 | 形态 | 面向用户 | 说明 |
 |---|---|---|
-| 官方托管（默认） | 所有用户 | Cloudflare Worker + D1，免费额度内零成本，开箱即用 |
-| 自建服务器 | 高级/企业 | 同一协议，部署到任意 VPS 或内网机器，设置页改服务器地址即可 |
+| 官方托管（唯一） | 所有 Pro 账号 | Cloudflare Worker + D1，免费额度内零成本，登录即同步 |
+| 自建服务器 | 暂不支持 | 协议保留 license-gated 空间（SPEC §1.1）；账号 enroll 仅官方服务端实现 |
 | 局域网直连 | 后续版本 | `SyncStore` 接口预留，第一版不做 |
 
 ---
@@ -76,51 +76,43 @@
 
 - 私钥永远不出设备，存储见 §9。
 - 公钥公开登记到成员表（见 §5），公钥本身就是身份。
-- 重装/删配置 = 新密钥对 = 新身份，重新配对进群即可。
+- 重装/删配置 = 新密钥对 = 新身份，重新登录账号即可回到空间（重新走背书）。
 
 ---
 
-## 4. 命名空间与配对
+## 4. 命名空间与账号空间
 
-### 同步空间（namespace）
-
-```text
-ns = 16 字节随机数（空间标识，即服务端目录名）
-sync_secret = 16 字节随机数（请求签名密钥 = 空间的"读写门票"）
-```
-
-- 第一台开启同步的设备随机生成 ns + sync_secret，即成为**创始设备（founder）**。
-- 持有 secret 才能对空间发起签名请求（HMAC），但 secret 本身**不产生解密能力**。
-
-### 配对码
+### 同步空间（namespace）= 账号
 
 ```text
-pairing_code 内容 = { ns, sync_secret, founder_pubkey 指纹, 发码设备公钥 }
-显示为 8-10 位短码（如 K7F2-9QX3）
+ns          = SHA256("sync:" + account_id)          # 服务端确定性派生
+sync_secret = hex(HMAC-SHA256(sync_key, "sync:" + account_id))
 ```
 
-服务端提供配对交换（短码 → 完整 pairing 载荷）：
-
-```text
-POST /v1/pair    {ns, sig}        → 生成 8 位码，TTL 10 分钟，一次性
-POST /v1/claim   {code}           → 返回 pairing 载荷，随即销毁记录
-```
-
-- **创始指纹是带外信任锚点**：新设备通过配对码拿到真正的 founder 公钥指纹，服务器无法伪造信任根（见 §10 攻击 3）。
-- 配对码通过人工渠道传递（用户看着两台设备输入），是体系中唯一的人工信任环节。
-- 新成员加入时，其他设备 UI 通知"新设备 X 已加入"，异常加入立即可见。
+- 一个账号恰好拥有一个空间；同账号的所有设备拿到同一份 `ns + secret`，天然同群。
+- `account_id` 是不可变内部 id（首登身份的 `provider:subject`）：登录身份接力迁移（换 OAuth provider）只改 `oauth_identities` 绑定行，**空间不动**（见 AUTH.md）。
+- 持有 secret 才能对空间发起请求，但 secret 本身**不产生解密能力**（见 §6）。
+- 客户端不自造 ns/secret：登录后向 `GET /api/v1/sync/enroll`（session 认证 + Pro 校验）领取，服务端顺带完成空间登记（含抢占自愈，见 SPEC §1.2）。
+- 第一台写入成员表的设备成为**创始设备（founder）**。
 
 ### 加群流程
 
 ```text
-设备 A（已在空间内）：设置 → 同步 → "添加设备" → POST /v1/pair → 显示 8 位码
-设备 B（新设备）  ：设置 → 同步 → "加入空间"  → 输入码 → POST /v1/claim
-                   → 得到 ns + secret + founder 指纹 + A 的公钥
-                   → 生成自己的 RSA 密钥对
-                   → 把公钥以"待背书"状态写入 members
-设备 A            ：下次同步时看到待背书条目 → RSA-PSS 签背书 → 写回
-设备 B            ：被背书后转正，开始收到数据
+设备 A（首台） ：登录账号 + Pro → enroll → {ns, secret}
+                → 生成 RSA 密钥对 → 自建成员表（founder=自己）
+设备 B（新设备）：登录同一账号  → enroll → 同一 {ns, secret}
+                → 生成自己的 RSA 密钥对
+                → 拉成员表取 founder 条目指纹为信任锚
+                → 把公钥以"待背书"状态写入 members
+设备 A          ：下次同步时看到待背书条目 → RSA-PSS 签背书 → 写回
+设备 A          ：UI 提示"新设备 X 等待授权" → 用户人工批准
+                → RSA-PSS 签背书 → 写回
+设备 B          ：被背书后转正，开始收到数据
 ```
+
+- **没有任何配对码环节**：账号登录即入群，但**背书不做自动**——新设备必须经任一已生效成员在 UI 上人工批准才转正（拦截盗号注入的成员）。
+- 未批准期间设备 B 可见"等待其他设备授权"状态；账号主人可随时拒绝并踢出。
+- 新成员加入时，其他设备 UI 通知"新设备 X 已加入"，异常加入立即可见。
 
 ---
 
@@ -152,7 +144,7 @@ POST /v1/claim   {code}           → 返回 pairing 载荷，随即销毁记录
 1. self_sig    用条目自己的 pubkey 验证 → 证明登记者持有对应私钥（防伪冒格式）
 2. endorse_sig 用 endorsed_by 的公钥验证 → 证明由某个有效成员批准（防注入）
 3. 背书链回溯   endorsed_by 递归向上，最终必须落到创始成员
-4. 创始成员     全表唯一无背书条目，且公钥指纹 == 配对码携带的指纹（防假根）
+4. 创始成员     全表唯一无背书条目，公钥指纹与本地已钉 founder 一致（首见钉住，见 §4）
 ```
 
 **任何一步不过 → 该条目从加密名单剔除，永远不会收到数据。**
@@ -165,7 +157,7 @@ POST /v1/claim   {code}           → 返回 pairing 载荷，随即销毁记录
 
 - 任何有效成员都可为邀请的新设备背书（不限于 founder）。
 - members 表的**变更**（增删成员、改名）必须由已生效成员私钥签名，服务端做格式校验、客户端做信任校验。
-- **待背书条目**（只有 self_sig、无 endorse_sig）不算有效成员，不收数据；UI 显示"等待授权"。
+- **待背书条目**（只有 self_sig、无 endorse_sig）不算有效成员，不收数据；UI 显示"等待授权"，需已生效成员**人工批准**（无自动背书——批准即安全闸门，拦截盗号注入）。
 - **踢出设备**：从 members 删除其条目，下一次推送的 K 不再为它包裹（见 §6），旧 wrapped K 全部作废。
 
 ---
@@ -249,8 +241,7 @@ payload 内嵌发送者签名：
 | `PUT  /v1/{ns}/manifest` | 写版本索引，带 `expected_version` 乐观并发校验，冲突返回 409 |
 | `GET  /v1/{ns}/obj/{name}` | 读对象（keys / devices / settings） |
 | `PUT  /v1/{ns}/obj/{name}` | 写对象，单对象上限 1MB |
-| `POST /v1/pair` | 生成配对码（TTL 10 分钟，一次性） |
-| `POST /v1/claim` | 凭码换取配对载荷 |
+| `GET  /v1/sync/enroll` | session 认证，返回本账号空间的 {ns, secret}（SPEC §1.2） |
 | `POST /v1/rotate` | 轮换 sync_secret（v2，见 §10） |
 
 ### 请求鉴权
@@ -258,7 +249,7 @@ payload 内嵌发送者签名：
 ```text
 X-OT-Secret: <sync_secret>          # bearer 令牌，TLS 保护传输
 服务端只存 SHA256(sync_secret) 比对，不落明文
-首个请求自动为未知 ns 注册 hash（bootstrap = 空间创建）
+账号空间由 enroll 直接登记；license-gated bootstrap 保留为自建空间兜底（SPEC §1.1）
 ```
 
 ### 写入顺序
@@ -325,7 +316,9 @@ X-OT-Secret: <sync_secret>          # bearer 令牌，TLS 保护传输
 | 服务器塞入自己公钥进 members | 收到 wrapped K → 解密全部数据 | members 变更需有效成员签名 + 客户端本地验背书链 | ✅ 设计内 |
 | 服务器/他人伪造数据 | 污染设备列表、钓鱼 | payload 内嵌发送者 RSA-PSS 签名，sender 必须是有效成员 | ✅ 设计内 |
 | 回滚攻击（发旧版本） | 复活已删配置 | manifest 单调递增 + 客户端本地 floor 版本 | ✅ 设计内 |
-| 配对码爆破 | 偷进群资格 | 8+ 位、10 分钟 TTL、一次性、服务端限流、新成员加入通知 | ✅ 设计内 |
+| 账号被盗用 | 攻击者 enroll 拿 ns+secret、注入公钥 | **背书需人工批准**——注入成员永远停在"等待授权"，用户可拒绝+踢出 | ✅ 设计内 |
+| 全部已生效设备丢失 | 新设备 pending 无人能批准 → 空间锁死 | `POST /sync/reset`（reserved）：账号持有者可整体重置空间重建 founder | ⚠️ 需配套端点 |
+| 服务端伪造 founder 换根 | 首见钉住失效 → 可塞入伪成员链 | 新成员加入通知 + 成员表异常可见；根治需带外通道，暂接受 | ⚠️ 已知限制 |
 | 被踢设备持 secret 搞破坏 | 可写垃圾/删对象；但新 K 不为它包裹 → 解不开新数据、伪造不了成员签名 | v1 文档标注；v2 rotate 接口 | ⚠️ 已知限制 |
 | secret 泄露 | 读写密文、DoS，但解不开内容、伪造不了签名 | 纵深防御（RSA 签名层独立于 secret） | ✅ 可接受 |
 | 服务端 DoS/删库 | 数据丢失 | 每台客户端持有全量本地副本，任一设备在线即可恢复 | ✅ 架构天然抗 |
@@ -334,7 +327,7 @@ X-OT-Secret: <sync_secret>          # bearer 令牌，TLS 保护传输
 ### 剩余风险说明
 
 - **成员表公开**：服务器可见成员公钥数量与 name（如填写）。公钥不敏感；name 可留空。
-- **配对通道**：依赖用户当面/私下传递配对码，体系内唯一人工信任点。
+- **信任根转移**：v1 配对码曾提供带外 founder 指纹锚点；v2 账号模式下信任根 = 账号 session 与服务端诚实性。缓解项：enroll 只发密文通行证（不解密能力）、新成员 UI 通知、成员列表可查。
 
 ---
 
@@ -368,7 +361,7 @@ src/sync/
 |---|---|
 | `DeviceConfig.cpp/h` | crypto 抽到 CryptoUtils；条目加 `modified_at`；`SaveToFile` 后 `MarkDirty` |
 | `GlobalConfig` | `sync_enabled`、`sync_server`；ns+secret 入 vault |
-| `SettingsDialog` | 同步页：开关、服务器地址、配对码生成/输入、成员列表、立即同步、上次同步时间 |
+| `SettingsDialog` | 同步页：开关、账号同步状态、成员列表（含"等待授权"条目 + 批准/拒绝按钮）、立即同步、上次同步时间 |
 | `DeviceListPanel` | 远端合并后刷新 |
 | `AppWindow` | 启动后台 `SyncEngine::Sync()`，退出 `Flush()` |
 | `CMakeLists.txt` | 加 `src/sync/*` |
@@ -384,7 +377,7 @@ Step 2  CryptoUtils（RSA/AES-GCM/HKDF/base64）+ SyncStore/SyncCloud/SyncManife
 Step 3  SyncMembers（密钥对生成、自签、背书、链验证）
 Step 4  SyncEngine（pull/push/merge/tombstone/防抖）
 Step 5  DeviceConfig modified_at + dirty 通知；settings 同步
-Step 6  SettingsDialog 同步页 + 配对码 UI + DeviceListPanel 刷新
+Step 6  SettingsDialog 同步页（账号同步状态）+ DeviceListPanel 刷新
 Step 7  双 config 目录模拟两台设备联调：推送/拉取/冲突/删除/踢出/回滚
 Step 8  部署 Worker → curl 连通性实测（含国内网络）→ 三平台验证
 ```

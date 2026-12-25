@@ -105,7 +105,7 @@ void LogFailure(CURL* curl, const std::string& path, int attempt, CURLcode code,
 }
 
 SyncHttpClient::Response AccountRequest(const std::string& path, const std::string& body,
-                                        const std::string& session) {
+                                        const std::string& session, const std::string& license) {
     const bool github = path == "/login/device/code" || path == "/login/oauth/access_token";
     const std::string origin = github ? "https://github.com" : kAccountOrigin;
     if (origin.rfind("https://", 0) != 0 || (github && !session.empty())) return {};
@@ -114,6 +114,7 @@ SyncHttpClient::Response AccountRequest(const std::string& path, const std::stri
         {"Content-Type", github ? "application/x-www-form-urlencoded" : "application/json"}
     };
     if (!session.empty()) headers["Authorization"] = "Bearer " + session;
+    if (!license.empty()) headers["X-OT-License"] = license;
     static const auto initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
     if (initialized != CURLE_OK) return {};
     // OAuth poll consumes its result, so only idempotent calls may be

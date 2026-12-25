@@ -206,12 +206,6 @@ void SettingsDialog::UpdateThemePreview() {
 // Sync tab
 // -------------------------------------------------------------
 
-#ifdef OTERM_APPLE_IAP
-static const char* kDefaultSyncServer = kAccountOrigin;
-#else
-static const char* kDefaultSyncServer = "https://oterm-sync.workers.dev";
-#endif
-
 wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
     auto& st = SyncState::Instance();
     st.Load();
@@ -234,61 +228,13 @@ wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
         UpdateSyncPanel();
     });
     optSizer->Add(m_syncEnableCheck, 0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
-    optSizer->Add(new wxStaticText(m_syncPanel, wxID_ANY,
-                                 TranslationHelper::Tr("syncServer")),
-                  0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
-    m_syncServerText = new wxTextCtrl(m_syncPanel, wxID_ANY,
-        wxString::FromUTF8(st.Server().empty() ? kDefaultSyncServer
-                                               : st.Server()));
-    optSizer->Add(m_syncServerText, 1, wxEXPAND | wxALL, 5);
     sizer->Add(optSizer, 0, wxEXPAND | wxLEFT | wxRIGHT, 5);
 
-    // Join section — visible only before joining a space
-    auto showSyncError = [this](const std::string& err) {
-        wxMessageBox(err == "pro license required"
-                         ? TranslationHelper::Tr("syncProRequired")
-                         : wxString::FromUTF8(err.c_str()),
-                     TranslationHelper::Tr("error"),
-                     wxOK | wxICON_ERROR, this);
-    };
-
-    m_syncJoinSizer = new wxBoxSizer(wxVERTICAL);
-    wxButton* createBtn = new wxButton(m_syncPanel, wxID_ANY,
-                                       TranslationHelper::Tr("syncCreateSpace"));
-    createBtn->Bind(wxEVT_BUTTON, [this, showSyncError](wxCommandEvent&) {
-        wxBusyCursor busy;
-        std::string err;
-        std::string server = m_syncServerText->GetValue().ToStdString(wxConvUTF8);
-        if (!SyncEngine::Instance().CreateSpace(server, err)) showSyncError(err);
-        UpdateSyncPanel();
-    });
-    m_syncJoinSizer->Add(createBtn, 0, wxALL, 5);
-
-    wxBoxSizer* codeSizer = new wxBoxSizer(wxHORIZONTAL);
-    codeSizer->Add(new wxStaticText(m_syncPanel, wxID_ANY,
-                                  TranslationHelper::Tr("syncPairCode")),
-                   0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
-    m_syncCodeText = new wxTextCtrl(m_syncPanel, wxID_ANY);
-    codeSizer->Add(m_syncCodeText, 1, wxEXPAND | wxALL, 5);
-    wxButton* joinBtn = new wxButton(m_syncPanel, wxID_ANY,
-                                     TranslationHelper::Tr("syncJoinSpace"));
-    joinBtn->Bind(wxEVT_BUTTON, [this, showSyncError](wxCommandEvent&) {
-        wxBusyCursor busy;
-        std::string err;
-        std::string server = m_syncServerText->GetValue().ToStdString(wxConvUTF8);
-        std::string code = m_syncCodeText->GetValue().ToStdString(wxConvUTF8);
-        if (!SyncEngine::Instance().JoinSpace(server, code, err)) {
-            showSyncError(err);
-        } else {
-            m_syncEnableCheck->SetValue(true);
-            SyncState::Instance().SetEnabled(true);
-            SyncState::Instance().Save();
-        }
-        UpdateSyncPanel();
-    });
-    codeSizer->Add(joinBtn, 0, wxALL, 5);
-    m_syncJoinSizer->Add(codeSizer, 0, wxEXPAND);
-    sizer->Add(m_syncJoinSizer, 0, wxEXPAND | wxALL, 5);
+    // Account enrollment is the only way in — pairing codes are gone.
+    m_syncJoinHint = new wxStaticText(m_syncPanel, wxID_ANY,
+                                      TranslationHelper::Tr("syncJoinHint"));
+    m_syncJoinHint->Wrap(360);
+    sizer->Add(m_syncJoinHint, 0, wxEXPAND | wxALL, 10);
 
     // Member section — visible only inside a space
     m_syncMemberSizer = new wxBoxSizer(wxVERTICAL);
@@ -297,21 +243,10 @@ wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
         wxTE_MULTILINE | wxTE_READONLY);
     m_syncMemberSizer->Add(m_syncMembersText, 1, wxEXPAND | wxALL, 5);
 
+    m_syncApproveSizer = new wxBoxSizer(wxVERTICAL);
+    m_syncMemberSizer->Add(m_syncApproveSizer, 0, wxEXPAND);
+
     wxBoxSizer* btnSizer = new wxBoxSizer(wxHORIZONTAL);
-    wxButton* pairBtn = new wxButton(m_syncPanel, wxID_ANY,
-                                     TranslationHelper::Tr("syncMakeCode"));
-    pairBtn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-        wxBusyCursor busy;
-        std::string code;
-        if (SyncEngine::Instance().CreatePairCode(code)) {
-            ShowPairCode(wxString::FromUTF8(code.c_str()));
-        } else {
-            wxMessageBox(TranslationHelper::Tr("syncCodeFailed"),
-                         TranslationHelper::Tr("error"),
-                         wxOK | wxICON_ERROR, this);
-        }
-    });
-    btnSizer->Add(pairBtn, 0, wxALL, 5);
 
     wxButton* syncNowBtn = new wxButton(m_syncPanel, wxID_ANY,
                                         TranslationHelper::Tr("syncNow"));
@@ -361,11 +296,8 @@ void SettingsDialog::UpdateSyncPanel() {
     m_syncStatusText->SetLabel(status);
 
     m_syncEnableCheck->Enable(joined);
-    m_syncServerText->Enable(!joined);
-
-    wxBoxSizer* sizer = static_cast<wxBoxSizer*>(m_syncPanel->GetSizer());
-    sizer->Show(m_syncJoinSizer, !joined);
-    sizer->Show(m_syncMemberSizer, joined);
+    m_syncJoinHint->Show(!joined);
+    m_syncMemberSizer->ShowItems(joined);
 
     if (joined) {
         wxString lines;
@@ -381,40 +313,46 @@ void SettingsDialog::UpdateSyncPanel() {
                 lines += " (" + TranslationHelper::Tr("syncThisDevice") + ")";
             lines += "\n";
         }
-        for (const auto& m : eng.PendingSnapshot()) {
-            std::string fp = CryptoUtils::PubkeyFingerprint(
-                CryptoUtils::Base64Decode(m.pubkey));
-            lines += wxString::FromUTF8(fp.substr(0, 8)) +
-                     "  " + TranslationHelper::Tr("syncPending") + "\n";
-        }
         m_syncMembersText->SetValue(lines);
+
+        // Pending members need a manual approve — that click is the gate
+        // keeping injected (e.g. stolen-account) devices out.
+        m_syncApproveSizer->Clear(true);
+        for (const auto& m : eng.PendingSnapshot()) {
+            const std::string fp = CryptoUtils::PubkeyFingerprint(
+                CryptoUtils::Base64Decode(m.pubkey));
+            wxString name = m.name.empty()
+                ? wxString::FromUTF8(fp.substr(0, 8).c_str())
+                : wxString::FromUTF8(m.name.c_str());
+            wxString label = name + (m.pubkey == selfPub
+                ? "  " + TranslationHelper::Tr("syncPending")
+                : "  " + TranslationHelper::Tr("syncApproveAsk"));
+            auto* row = new wxBoxSizer(wxHORIZONTAL);
+            row->Add(new wxStaticText(m_syncPanel, wxID_ANY, label),
+                     1, wxALIGN_CENTER_VERTICAL | wxALL, 5);
+            if (m.pubkey != selfPub) {
+                const std::string key = m.pubkey;
+                auto* yes = new wxButton(m_syncPanel, wxID_ANY,
+                                         TranslationHelper::Tr("syncApprove"));
+                yes->Bind(wxEVT_BUTTON, [this, key](wxCommandEvent&) {
+                    SyncEngine::Instance().ApproveMember(key);
+                    UpdateSyncPanel();
+                });
+                auto* no = new wxButton(m_syncPanel, wxID_ANY,
+                                        TranslationHelper::Tr("syncDeny"));
+                no->Bind(wxEVT_BUTTON, [this, key](wxCommandEvent&) {
+                    SyncEngine::Instance().RemoveMember(key);
+                    UpdateSyncPanel();
+                });
+                row->Add(yes, 0, wxALL, 5);
+                row->Add(no, 0, wxALL, 5);
+            }
+            m_syncApproveSizer->Add(row, 0, wxEXPAND);
+        }
     }
     m_syncPanel->Layout();
     m_syncPanel->FitInside();
 }
 
-void SettingsDialog::ShowPairCode(const wxString& code) {
-    wxDialog dlg(this, wxID_ANY, TranslationHelper::Tr("syncPairCodeTitle"),
-                 wxDefaultPosition, wxSize(340, 160));
-    wxBoxSizer* s = new wxBoxSizer(wxVERTICAL);
-    wxTextCtrl* codeText = new wxTextCtrl(&dlg, wxID_ANY, code,
-        wxDefaultPosition, wxDefaultSize,
-        wxTE_READONLY | wxTE_CENTER | wxBORDER_NONE);
-    wxFont f = codeText->GetFont();
-    f.SetPointSize(f.GetPointSize() + 8);
-    f.MakeBold();
-    codeText->SetFont(f);
-    s->Add(codeText, 0, wxEXPAND | wxTOP | wxLEFT | wxRIGHT, 20);
-    s->Add(new wxStaticText(&dlg, wxID_ANY,
-                            TranslationHelper::Tr("syncPairCodeHint")),
-           0, wxALIGN_CENTER | wxTOP | wxLEFT | wxRIGHT, 15);
-    wxStaticText* pairWarn = new wxStaticText(&dlg, wxID_ANY,
-                                              TranslationHelper::Tr("syncPairCodeWarn"));
-    pairWarn->Wrap(300);
-    s->Add(pairWarn, 0, wxALIGN_CENTER | wxLEFT | wxRIGHT | wxBOTTOM, 15);
-    wxButton* ok = new wxButton(&dlg, wxID_OK, TranslationHelper::Tr("save"));
-    s->Add(ok, 0, wxALIGN_CENTER | wxBOTTOM, 10);
-    dlg.SetSizerAndFit(s);
-    dlg.Centre();
-    dlg.ShowModal();
-}
+
+

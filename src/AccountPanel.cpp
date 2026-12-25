@@ -6,6 +6,8 @@
 #include "SignInIcons.h"
 #include "TranslationHelper.h"
 #include "UpgradeView.h"
+#include "sync/SyncEngine.h"
+#include "sync/SyncState.h"
 #ifdef OTERM_APPLE_IAP
 #include "IapPurchase.h"
 #include "AppleSignIn.h"
@@ -338,12 +340,41 @@ class AccountPanel final : public wxPanel {
             Iap::SetSession(session);
 #endif
             UpdatePanels(notice);
+            // Pro accounts own a sync space: fetch its credentials once.
+            if ((data.at("pro").get<bool>() || !License::Instance().SandboxTicket().empty()) &&
+                !SyncState::Instance().Joined())
+                EnrollSync();
 #ifdef OTERM_APPLE_IAP
             const auto state = Iap::Current();
             if (!state.sessionExpired && !state.refresh &&
                 (state.busy || (state.awaitingDelivery && !active))) OnPurchase(state);
 #endif
         }, true);
+    }
+
+    // Fetch the account's sync-space credentials and join it. Sandbox
+    // tickets authenticate the enroll instead of a session-bound license.
+    void EnrollSync() {
+        auto token = session;
+#ifdef OTERM_APPLE_IAP
+        // A bound license authenticates via session; the ticket is only
+        // the fallback for sandbox accounts that have none (Pro() is true
+        // for SandboxPro too, so check the key, not Pro()).
+        auto ticket = License::Instance().Key().empty()
+            ? License::Instance().SandboxTicket() : std::string{};
+#else
+        std::string ticket;
+#endif
+        std::thread([token, ticket] {
+            auto resp = AccountRequest("/api/v1/sync/enroll", "", token, ticket);
+            if (resp.status != 200) return;
+            try {
+                auto data = json::parse(resp.body);
+                std::string err;
+                SyncEngine::Instance().EnrollAccount(kAccountOrigin,
+                    data.value("ns", ""), data.value("secret", ""), err);
+            } catch (const std::exception&) {}
+        }).detach();
     }
 
     void ClearAccountLicense() {
@@ -387,6 +418,7 @@ class AccountPanel final : public wxPanel {
     }
 
     void ResetSession(const wxString& message) {
+        if (SyncState::Instance().Joined()) SyncEngine::Instance().LeaveSpace();
         session.clear();
         accountName.clear();
 #ifdef OTERM_APPLE_IAP

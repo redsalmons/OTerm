@@ -103,95 +103,93 @@ std::vector<SyncMember> SyncEngine::PendingSnapshot() {
 
 // ---------- space lifecycle ----------
 
-static bool CanJoinServer([[maybe_unused]] const std::string& server, std::string& error) {
-#ifdef OTERM_APPLE_IAP
-    if (!License::Instance().SandboxTicket().empty() && server != kAccountOrigin) {
-        error = "Sandbox sync requires the OceanTerm account server.";
+bool SyncEngine::EnrollAccount(const std::string& serverUrl,
+                               const std::string& ns,
+                               const std::string& secret, std::string& errOut) {
+    if (ns.size() != 32 || secret.empty()) {
+        errOut = "bad enrollment response";
         return false;
     }
-#endif
-    if (License::Instance().Pro()) return true;
-    error = "pro license required";
-    return false;
-}
-
-bool SyncEngine::CreateSpace(const std::string& serverUrl, std::string& errOut) {
-    // Space creation is a Pro capability: servers require the license
-    // signature on the first write (cfserver/SPEC.md §1.1).
-    if (!CanJoinServer(serverUrl, errOut)) return false;
     auto& st = SyncState::Instance();
     st.Load();
+    if (st.Joined()) {
+        if (st.Ns() == ns && st.Server() == serverUrl) {
+            RequestSync();
+            return true;
+        }
+        LeaveSpace(); // the account supersedes any previous membership
+    }
     if (!st.EnsureIdentity()) {
         errOut = "keygen failed";
         return false;
     }
-    // New space
-    std::string ns = CryptoUtils::RandomHex(16);
-    std::string secret = CryptoUtils::RandomHex(16);
-    if (!st.Join(serverUrl, ns, secret, st.Fingerprint())) {
+
+    SyncCloud probe(serverUrl, ns, secret,
+#ifdef OTERM_APPLE_IAP
+                    License::Instance().Key().empty()
+                        ? "SB-" : License::Instance().Key()
+#else
+                    License::Instance().Key()
+#endif
+    );
+    std::string keysBody;
+    if (!probe.GetObject(kObjKeys, keysBody)) {
+        if (!probe.NotFound()) {
+            errOut = "connect failed";
+            return false;
+        }
+        // Fresh space — this device founds it.
+        if (!st.Join(serverUrl, ns, secret, st.Fingerprint())) {
+            errOut = "cannot save state";
+            return false;
+        }
+        {
+            std::lock_guard<std::mutex> lk(m_membersMtx);
+            m_members.SetNs(ns);
+            m_members.AddFounder(st.PublicB64(), st.DeviceName(),
+                                 (long)time(nullptr), st.PrivatePem());
+        }
+        m_store.reset();
+        if (!EnsureStore()) {
+            errOut = "connect failed";
+            return false;
+        }
+        if (!PushObject(kObjKeys, json::parse(m_members.Serialize()), errOut))
+            return false;
+        SyncManifest mf;
+        mf.version = 1;
+        mf.Set(kObjKeys, 1, CryptoUtils::Sha256Hex(m_members.Serialize()),
+               (long)time(nullptr));
+        if (!PushManifest(json::parse(mf.Serialize()), "none", errOut))
+            return false;
+        RequestSync();
+        return true;
+    }
+
+    // Existing space — the trust anchor is the founder entry in the keys
+    // table itself (account enrollment replaced the out-of-band channel).
+    SyncMembers remote;
+    remote.SetNs(ns);
+    if (!remote.Parse(keysBody)) {
+        errOut = "bad members object";
+        return false;
+    }
+    const SyncMember* founder = nullptr;
+    for (const auto& m : remote.All())
+        if (m.founder) { founder = &m; break; }
+    if (!founder || !remote.Validate(CryptoUtils::PubkeyFingerprint(
+                        CryptoUtils::Base64Decode(founder->pubkey)))) {
+        errOut = "members table rejected";
+        return false;
+    }
+    if (!st.Join(serverUrl, ns, secret,
+                 CryptoUtils::PubkeyFingerprint(
+                     CryptoUtils::Base64Decode(founder->pubkey)))) {
         errOut = "cannot save state";
         return false;
     }
-    // Founder members table + empty manifest
-    m_members.SetNs(ns);
-    m_members.AddFounder(st.PublicB64(), st.DeviceName(),
-                         (long)time(nullptr), st.PrivatePem());
-    if (!EnsureStore()) {
-        errOut = "connect failed";
-        return false;
-    }
-    if (!PushObject(kObjKeys, json::parse(m_members.Serialize()), errOut)) {
-        return false;
-    }
-    SyncManifest mf;
-    mf.version = 1;
-    mf.Set(kObjKeys, 1, CryptoUtils::Sha256Hex(m_members.Serialize()),
-           (long)time(nullptr));
-    if (!PushManifest(json::parse(mf.Serialize()), "none", errOut)) {
-        return false;
-    }
+    // FullSync registers our pubkey as pending; a member must approve it.
     RequestSync();
-    return true;
-}
-
-bool SyncEngine::JoinSpace(const std::string& serverUrl,
-                           const std::string& code, std::string& errOut) {
-    // Same Pro gate as CreateSpace: member writes are license-signed too.
-    if (!CanJoinServer(serverUrl, errOut)) return false;
-    auto& st = SyncState::Instance();
-    st.Load();
-    if (!st.EnsureIdentity()) {
-        errOut = "keygen failed";
-        return false;
-    }
-    // Claim first — we don't know ns/secret yet
-    std::string ticket;
-#ifdef OTERM_APPLE_IAP
-    ticket = License::Instance().SandboxTicket();
-#endif
-    SyncCloud claim(serverUrl, "", "", ticket);
-    std::string payload;
-    if (!claim.ClaimPairCode(code, payload)) {
-        errOut = claim.LastHttpStatus() == 404 ? "invalid code" : "network error";
-        return false;
-    }
-    json p;
-    try { p = json::parse(payload); } catch (...) {
-        errOut = "bad pairing payload";
-        return false;
-    }
-    std::string ns = p.value("ns", "");
-    std::string secret = p.value("secret", "");
-    std::string founderFp = p.value("founder_fp", "");
-    if (ns.empty() || secret.empty() || founderFp.empty()) {
-        errOut = "incomplete pairing payload";
-        return false;
-    }
-    if (!st.Join(serverUrl, ns, secret, founderFp)) {
-        errOut = "cannot save state";
-        return false;
-    }
-    RequestSync();   // pull members → register our pending pubkey → wait for endorsement
     return true;
 }
 
@@ -203,17 +201,22 @@ bool SyncEngine::LeaveSpace() {
     return true;
 }
 
-bool SyncEngine::CreatePairCode(std::string& codeOut) {
-    if (!EnsureStore()) return false;
+bool SyncEngine::ApproveMember(const std::string& pubkeyB64) {
     auto& st = SyncState::Instance();
-    json payload = {
-        {"ns", st.Ns()},
-        {"secret", st.Secret()},
-        {"founder_fp", st.FounderFp()},
-        {"inviter_pubkey", st.PublicB64()},
-        {"server", st.Server()},
-    };
-    return m_store->CreatePairCode(payload.dump(), codeOut);
+    std::string name;
+    {
+        std::lock_guard<std::mutex> lk(m_membersMtx);
+        const SyncMember* m = m_members.Find(pubkeyB64);
+        if (!m || m->endorsed) return false;
+        name = m->name;
+        if (!m_members.Endorse(pubkeyB64, st.PublicB64(), st.PrivatePem()))
+            return false;
+    }
+    std::string err;
+    if (!EnsureStore() || !PushMembers(err)) return false;
+    if (OnMemberJoined) OnMemberJoined(name);
+    MarkDirty();
+    return true;
 }
 
 bool SyncEngine::RemoveMember(const std::string& pubkeyB64) {
@@ -400,24 +403,12 @@ bool SyncEngine::PullMembers(std::string& errOut) {
         return false;
     }
 
-    // Endorse pending entries — v1 auto-endorses (the pairing code is
-    // already the out-of-band approval). A manual-approve mode can be
-    // layered on later.
-    auto& st = SyncState::Instance();
-    bool endorsedAny = false;
+    // Pending members stay pending until a valid member approves them in
+    // the UI (ApproveMember) — endorsement is the anti-injection gate.
     {
         std::lock_guard<std::mutex> lk(m_membersMtx);
         m_members = remote;
-        for (const auto* m : m_members.Pending()) {
-            if (m->pubkey == st.PublicB64()) continue; // can't self-endorse
-            std::string pk = m->pubkey;
-            if (m_members.Endorse(pk, st.PublicB64(), st.PrivatePem())) {
-                endorsedAny = true;
-                if (OnMemberJoined) OnMemberJoined(m->name);
-            }
-        }
     }
-    if (endorsedAny) return PushMembers(errOut);
     return true;
 }
 

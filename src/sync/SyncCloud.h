@@ -22,9 +22,6 @@ public:
     bool GetObject(const std::string& name, std::string& bodyOut) override;
     bool PutObject(const std::string& name, const std::string& body) override;
 
-    bool CreatePairCode(const std::string& payload, std::string& codeOut) override;
-    bool ClaimPairCode(const std::string& code, std::string& payloadOut) override;
-
     int  LastHttpStatus() const override { return m_lastStatus; }
     std::string LastError() const override { return m_lastError; }
 

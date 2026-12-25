@@ -3,7 +3,8 @@
 #include "sync/SyncHttpClient.h"
 
 SyncHttpClient::Response AccountRequest(const std::string& path, const std::string& body = {},
-                                        const std::string& session = {});
+                                        const std::string& session = {},
+                                        const std::string& license = {});
 
 inline const char* AccountFailure(const SyncHttpClient::Response& response) {
     if (response.error == "timeout") return "Account server timed out. Please retry.";

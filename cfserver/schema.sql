@@ -18,14 +18,7 @@ CREATE TABLE IF NOT EXISTS objects (
   PRIMARY KEY (ns, name)
 );
 
--- One-time pairing records: keyed code digest -> AES-GCM envelope.
-CREATE TABLE IF NOT EXISTS pairs (
-  code       TEXT PRIMARY KEY,
-  payload    TEXT NOT NULL,
-  expires_at INTEGER NOT NULL
-);
-
--- Brute-force protection for /api/v1/claim (per source IP).
+-- Generic rate-limit buckets (security.limited). Historical name.
 CREATE TABLE IF NOT EXISTS claim_attempts (
   ip           TEXT PRIMARY KEY,
   window_start INTEGER NOT NULL,

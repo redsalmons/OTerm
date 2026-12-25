@@ -531,7 +531,19 @@ msgid "syncLeaveConfirm"
 msgstr "退出该同步空间？本设备将停止同步。"
 
 msgid "syncNotJoined"
-msgstr "未加入同步空间。可创建空间或输入配对码加入。"
+msgstr "未加入同步空间。"
+
+msgid "syncJoinHint"
+msgstr "在“账号”页登录 Pro 账号后，本设备会自动加入账号的同步空间；新设备需在任一已加入设备上批准后才开始同步。"
+
+msgid "syncApproveAsk"
+msgstr "请求加入，等待批准"
+
+msgid "syncApprove"
+msgstr "批准"
+
+msgid "syncDeny"
+msgstr "拒绝"
 
 msgid "syncStatusJoined"
 msgstr "已加入 · %d 名成员 · 上次同步 %s"

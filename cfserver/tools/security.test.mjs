@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -242,15 +242,26 @@ test("account and sync security on an isolated Worker and D1", async t => {
   assert.equal((await call("/api/v1/admin/keys/migrate", {}, admin)).migrated, 0);
   await call("/api/v1/activate", { key: license, device_id: "first" });
   await call("/api/v1/status", { key: "bad" }, {}, 403);
-  const ns = "a".repeat(32);
-  const secret = randomBytes(20).toString("hex");
-  const { code } = await call("/api/v1/pair", { ns, payload: secret },
-    { "X-OT-Secret": secret, "X-OT-License": license });
-  const pair = await query("SELECT * FROM pairs");
-  assert.notEqual(pair.code, code);
-  assert.ok(!pair.payload.includes(secret));
-  assert.equal((await call("/api/v1/claim", { code })).payload, secret);
-  await call("/api/v1/claim", { code }, {}, 404);
+  // Account enrollment: signature-gated, deterministic {ns, secret}.
+  await call("/api/v1/sync/enroll", null, {}, 401);       // no session
+  const unlicensed = await oauth({ provider: "github", credential: "test-credential" });
+  await call("/api/v1/sync/enroll", null, unlicensed, 403); // no bound license
+  const enroll = await call("/api/v1/sync/enroll", null, repeat);
+  const ns = createHash("sha256")
+    .update("sync:apple:test-user").digest("hex").slice(0, 32);
+  assert.equal(enroll.ns, ns);
+  assert.match(enroll.secret, /^[0-9a-f]{64}$/);
+  // The issued secret authenticates the space; a wrong one is rejected.
+  const space = { "X-OT-Secret": enroll.secret };
+  await call(`/api/v1/${ns}/manifest`, null, space, 404);
+  await call(`/api/v1/${ns}/manifest`, null,
+    { "X-OT-Secret": "wrong-secret-value" }, 401);
+  // Squatter rebind: foreign registration is overwritten on next enroll.
+  await db.prepare("UPDATE spaces SET secret_hash=? WHERE ns=?")
+    .bind("f".repeat(64), ns).run();
+  const enroll2 = await call("/api/v1/sync/enroll", null, repeat);
+  assert.equal(enroll2.secret, enroll.secret);
+  await call(`/api/v1/${ns}/manifest`, null, space, 404); // auth restored
 
   const account = async email => {
     const body = { email, password: "temporary-passphrase" };
@@ -280,14 +291,15 @@ test("account and sync security on an isolated Worker and D1", async t => {
   assert.deepEqual(await call("/api/v1/iap/verify", tx, auth), grant);
   assert.equal((await call("/api/v1/me", null, auth)).pro, false);
   assert.equal((await query("SELECT COUNT(*) n FROM mint_queue")).n, 0);
-  const testHeaders = { "X-OT-Secret": secret, "X-OT-License": grant.ticket };
-  const testPair = { ns: "b".repeat(32), payload: "test" };
-  const testCode = await call("/api/v1/pair", testPair, testHeaders);
-  await call("/api/v1/claim", { code: testCode.code }, {}, 404);
-  assert.equal((await call("/api/v1/claim", { code: testCode.code }, testHeaders)).payload, "test");
-  assert.equal(await query("SELECT * FROM spaces WHERE ns='" + testPair.ns + "'"), null);
+  // Sandbox enroll: ticket alone issues credentials into SANDBOX_DB.
+  const testHeaders = { "X-OT-License": grant.ticket };
+  const sbEnroll = await call("/api/v1/sync/enroll", null, testHeaders);
+  assert.match(sbEnroll.secret, /^[0-9a-f]{64}$/);
+  assert.equal(await query(`SELECT * FROM spaces WHERE ns='${sbEnroll.ns}'`), null);
+  const sbSpace = { "X-OT-Secret": sbEnroll.secret, "X-OT-License": grant.ticket };
+  await call(`/api/v1/${sbEnroll.ns}/manifest`, null, sbSpace, 404);
   await sandbox.prepare("UPDATE sandbox_grants SET expires_at=0").run();
-  await call("/api/v1/pair", testPair, testHeaders, 403);
+  await call("/api/v1/sync/enroll", null, testHeaders, 403);
   await call("/api/v1/iap/verify", tx, auth, 403);
   await sandbox.prepare("UPDATE sandbox_grants SET expires_at=?").bind(grant.expires_at).run();
   environment = "Production";
@@ -295,7 +307,7 @@ test("account and sync security on an isolated Worker and D1", async t => {
   assert.equal((await call("/api/v1/iap/verify", tx, auth)).duplicate, true);
   environment = "Sandbox";
   await call("/api/v1/webhook/apple", { signedPayload: "mock" });
-  await call("/api/v1/pair", testPair, testHeaders, 403);
+  await call("/api/v1/sync/enroll", null, testHeaders, 403);
   await call("/api/v1/iap/verify", tx, auth, 403);
   assert.equal((await query("SELECT COUNT(*) n FROM mint_queue WHERE status='pending'")).n, 1);
   environment = "Production";
