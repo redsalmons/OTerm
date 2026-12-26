@@ -110,3 +110,4 @@ package_makecab.ps1
 package_simple.ps1
 package_windows.ps1
 package_windows_staging.nsi
+installers/

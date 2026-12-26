@@ -59,6 +59,7 @@ ShowUnInstDetails show
 ; Languages
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
+; TODO: Installer i18n - add German, French, Italian, Japanese, Russian, TradChinese, Finnish matching locales/
 
 ; Auto-detect system language
 !define MUI_LANGDLL_WINDOWTITLE "Installer Language"
