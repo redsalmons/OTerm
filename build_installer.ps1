@@ -96,28 +96,24 @@ if ($env:HTTP_PROXY) {
 
 # Locate the VS instance. This machine's VS is a copied install at a nonstandard path,
 # which CMake cannot auto-detect; pass -DCMAKE_GENERATOR_INSTANCE explicitly.
+$VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$VsInstance = $null
+$VsVersion = $null
+if (Test-Path $VsWhere) {
+    $VsInstance = (& $VsWhere -latest -version "[17.0,18.0)" -property installationPath) | Select-Object -First 1
+    $VsVersion  = (& $VsWhere -latest -version "[17.0,18.0)" -property installationVersion) | Select-Object -First 1
+    if (-not $VsInstance) {
+        $VsInstance = (& $VsWhere -latest -property installationPath) | Select-Object -First 1
+        $VsVersion  = (& $VsWhere -latest -property installationVersion) | Select-Object -First 1
+    }
+}
 $InstanceArg = @()
-if (-not $env:CI) {
-    $VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    $VsInstance = $null
-    $VsVersion = $null
-    if (Test-Path $VsWhere) {
-        $VsInstance = (& $VsWhere -latest -version "[17.0,18.0)" -property installationPath) | Select-Object -First 1
-        $VsVersion  = (& $VsWhere -latest -version "[17.0,18.0)" -property installationVersion) | Select-Object -First 1
-        if (-not $VsInstance) {
-            $VsInstance = (& $VsWhere -latest -property installationPath) | Select-Object -First 1
-            $VsVersion  = (& $VsWhere -latest -property installationVersion) | Select-Object -First 1
-        }
-    }
-    if ($VsInstance) {
-        $instance = $VsInstance -replace '\\', '/'
-        # CMake 4.x requires 'version=' for instances not registered with the VS Installer
-        if ($VsVersion) { $instance = "$instance,version=$VsVersion" }
-        Write-Host "VS instance: $instance" -ForegroundColor Cyan
-        $InstanceArg = @("-DCMAKE_GENERATOR_INSTANCE=$instance")
-    } else {
-        Write-Host "vswhere not found; relying on CMake's own VS detection" -ForegroundColor Yellow
-    }
+if (-not $env:CI -and $VsInstance) {
+    $instance = $VsInstance -replace '\\', '/'
+    # CMake 4.x requires 'version=' for instances not registered with the VS Installer
+    if ($VsVersion) { $instance = "$instance,version=$VsVersion" }
+    Write-Host "VS instance: $instance" -ForegroundColor Cyan
+    $InstanceArg = @("-DCMAKE_GENERATOR_INSTANCE=$instance")
 }
 
 # Swap in the Windows CMakeLists for the duration of the build.
@@ -198,6 +194,38 @@ try {
             Copy-Item 'src\OceanTerm.ico' $stagingDir -Force
             if (-not (Test-Path "$stagingDir\locales")) {
                 Copy-Item 'locales' "$stagingDir\locales" -Recurse -Force
+            }
+
+            # Copy MSVC runtime (CRT) DLLs so users don't need VC++ Redistributable installed
+            $crtDir = $null
+            if ($VsInstance) {
+                $crtPattern = Join-Path $VsInstance "VC\Redist\MSVC\*\$platform\Microsoft.VC*.CRT"
+                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+            }
+            if (-not $crtDir -and $env:VCToolsRedistDir) {
+                $crtPattern = Join-Path $env:VCToolsRedistDir "$platform\Microsoft.VC*.CRT"
+                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+            }
+            if ($crtDir -and (Test-Path $crtDir.FullName)) {
+                Write-Host "Copying MSVC CRT runtime DLLs from $($crtDir.FullName)..." -ForegroundColor Cyan
+                Copy-Item (Join-Path $crtDir.FullName "*.dll") $stagingDir -Force
+            } else {
+                Write-Warning "Could not find MSVC CRT runtime directory for $platform"
+            }
+        } else {
+            # Ensure MSVC runtime DLLs are present in staging dir even when repackaging with -SkipBuild
+            $crtDir = $null
+            if ($VsInstance) {
+                $crtPattern = Join-Path $VsInstance "VC\Redist\MSVC\*\$platform\Microsoft.VC*.CRT"
+                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+            }
+            if (-not $crtDir -and $env:VCToolsRedistDir) {
+                $crtPattern = Join-Path $env:VCToolsRedistDir "$platform\Microsoft.VC*.CRT"
+                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+            }
+            if ($crtDir -and (Test-Path $crtDir.FullName) -and (Test-Path $stagingDir)) {
+                Write-Host "Copying MSVC CRT runtime DLLs from $($crtDir.FullName)..." -ForegroundColor Cyan
+                Copy-Item (Join-Path $crtDir.FullName "*.dll") $stagingDir -Force
             }
         }
 
