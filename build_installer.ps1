@@ -13,7 +13,7 @@ param(
     [string[]]$Arch = @('arm64', 'x64'),
     [string]$Version = $(if (Test-Path "$PSScriptRoot\VERSION") { (Get-Content "$PSScriptRoot\VERSION" -Raw).Trim() } else { '1.1.0' }),
     [string]$Configuration = 'Release',
-    [string]$VcpkgRoot = $(if ($env:VCPKG_ROOT) { $env:VCPKG_ROOT } else { 'K:\vcpkg' }),
+    [string]$VcpkgRoot = $(if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } elseif ($env:VCPKG_ROOT -and (Test-Path $env:VCPKG_ROOT)) { $env:VCPKG_ROOT } else { 'K:\vcpkg' }),
     [string]$Generator = 'Visual Studio 17 2022',
     [switch]$SkipBuild
 )
@@ -148,6 +148,9 @@ try {
             }
             if (-not (Test-Path "libvterm\CMakeLists.txt") -and (Test-Path "$RepoRoot\cmake\CMakeLists.libvterm.txt")) {
                 Copy-Item "$RepoRoot\cmake\CMakeLists.libvterm.txt" "libvterm\CMakeLists.txt" -Force
+            }
+            if (Test-Path "$RepoRoot\cmake\libvterm-inc") {
+                Copy-Item "$RepoRoot\cmake\libvterm-inc\*.inc" "libvterm\src\encoding\" -Force
             }
             cmake -S libvterm -B $libvtermDir -G $Generator -A $platform @InstanceArg
             if ($LASTEXITCODE) { throw "libvterm configure failed ($a)" }
