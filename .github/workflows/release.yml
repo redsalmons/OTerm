@@ -13,7 +13,7 @@ env:
   VCPKG_REF: 2b65c20fc66eda893aa15a15a453c3cf09500b19
   LIBVTERM_REF: 934bc2fbf21800ac3458a499df8820ca5fb45fd3
   VCPKG_DISABLE_METRICS: "1"
-  VCPKG_ROOT: ${{ runner.temp }}/vcpkg
+  VCPKG_ROOT: /tmp/oterm-vcpkg
 
 jobs:
   # ---------------------------------------------------------------- macOS --
