@@ -202,11 +202,49 @@ jobs:
           name: oceanterm-linux-${{ matrix.distro }}-${{ matrix.arch }}
           path: OceanTerm-linux-${{ matrix.distro }}-*.tar.gz
 
+  # -------------------------------------------------------------- Windows --
+  windows-build:
+    name: Windows ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64, arm64]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache vcpkg installed
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.VCPKG_INSTALLATION_ROOT }}/installed
+            ${{ env.VCPKG_INSTALLATION_ROOT }}/packages
+          key: vcpkg-windows-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            vcpkg-windows-${{ matrix.arch }}-
+
+      - name: Ensure NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") -and -not (Test-Path "$env:ProgramFiles\NSIS\makensis.exe")) {
+            choco install -y nsis
+          }
+
+      - name: Build Installer (${{ matrix.arch }})
+        shell: pwsh
+        run: |
+          .\build_installer.ps1 -Arch ${{ matrix.arch }} -VcpkgRoot $env:VCPKG_INSTALLATION_ROOT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oceanterm-windows-${{ matrix.arch }}
+          path: OceanTerm-win-${{ matrix.arch }}-*.exe
+
   # --------------------------------------------------------------- Release --
   github-release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [macos-dmg, linux-ubuntu, linux-distro]
+    needs: [macos-dmg, linux-ubuntu, linux-distro, windows-build]
     runs-on: ubuntu-latest
     permissions:
       contents: write

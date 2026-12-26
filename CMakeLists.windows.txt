@@ -78,6 +78,7 @@ add_executable(OceanTerm WIN32
 target_include_directories(OceanTerm PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvterm/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/libvterm/include
 )
 
 # libvterm static library built per-arch under third_party/libvterm/build-<arch>

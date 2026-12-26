@@ -19,8 +19,9 @@ packages and the App Store build all follow.
 | `OceanTerm-linux-fedora-arm64-<ver>.tar.gz` | `fedora:latest` container on `ubuntu-24.04-arm` | same | active |
 | `OceanTerm-linux-opensuse-x86_64-<ver>.tar.gz` | `opensuse/leap:16.0` container on `ubuntu-latest` | zypper deps + CMake/Ninja | active |
 | `OceanTerm-linux-opensuse-arm64-<ver>.tar.gz` | `opensuse/leap:16.0` container on `ubuntu-24.04-arm` | same | active |
-| `OceanTerm-win-x64-v<ver>-setup.exe` | `windows-latest` + vcpkg `x64-windows` | `build_installer.ps1` + `package_windows.nsi` (NSIS) | **pending** |
-| `OceanTerm-win-arm64-v<ver>-setup.exe` | `windows-latest` cross-compile + vcpkg `arm64-windows` | same | **pending** |
+| `OceanTerm-win-x64-v<ver>-setup.exe` | `windows-latest` + vcpkg `x64-windows` | `build_installer.ps1` + `package_windows.nsi` (NSIS) | active |
+| `OceanTerm-win-arm64-v<ver>-setup.exe` | `windows-latest` cross-compile + vcpkg `arm64-windows` | same | active |
+| `OceanTerm-win-x86-v<ver>-setup.exe` | `windows-latest` + vcpkg `x86-windows` | same | active |
 
 ## Signing
 
@@ -68,21 +69,17 @@ All CI artifacts are currently **unsigned/ad-hoc** (`OTERM_SIGN_IDENTITY=-`,
   `.deb`/`.rpm` packaging is a possible follow-up; the openSUSE and Fedora
   jobs could share one spec file.
 
-## Windows pipeline (pending)
+## Windows pipeline
 
-Blocked on two inputs that exist only on the Windows build machine:
+The `windows-build` matrix job in `.github/workflows/release.yml` builds installers
+for `x86`, `x64`, and `arm64`:
 
-1. `build_installer.ps1` — builds `libvterm/build-<arch>/Release/vterm.lib`,
-   configures+builds, stages `package_staging_<arch>/` (exe + vcpkg DLLs +
-   locales + ico), runs `makensis /DAPP_ARCH=... /DAPP_VERSION=...
-   /DSTAGING_DIR=... package_windows.nsi`.
-2. `libvterm/` source provenance — the Windows CMake branch needs a prebuilt
-   `vterm.lib` per arch. Options once we have the script: replicate its
-   steps in CI, or vendor `third_party/libvterm` and add a small MSVC build
-   step (it is plain C99, ~10 files).
-
-`package_windows.nsi` (repo root, untracked) already supports
-`/DAPP_ARCH=x64|arm64` and emits `OceanTerm-win-<arch>-v<ver>-setup.exe`.
+1. `build_installer.ps1` builds `libvterm/build-<arch>/Release/vterm.lib` (auto-cloning
+   and patching `libvterm` if missing), installs vcpkg dependencies, configures and
+   builds OceanTerm Release.
+2. Stages `package_staging_<arch>/` (exe + app-local DLLs + locales + icon).
+3. Invokes NSIS `makensis /DAPP_ARCH=... /DAPP_VERSION=... /DSTAGING_DIR=... package_windows.nsi`
+   and produces `OceanTerm-win-<arch>-v<ver>-setup.exe`.
 
 ## Local equivalents
 

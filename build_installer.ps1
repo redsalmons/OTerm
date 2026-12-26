@@ -42,31 +42,33 @@ if (-not (Test-Path $Makensis)) { throw "makensis.exe not found. Install NSIS fi
 $Toolchain = Join-Path $VcpkgRoot 'scripts\buildsystems\vcpkg.cmake'
 if (-not (Test-Path $Toolchain)) { throw "vcpkg toolchain not found at $Toolchain. Set -VcpkgRoot." }
 
-# vcpkg caches default to %LOCALAPPDATA% (C:). Redirect them to the repo drive:
-# C: is out of disk space on this machine, which makes registry fetch fail with
-# "No space left on device" and manifests report every port as "does not exist".
-$VcpkgCache = Join-Path $RepoRoot '.vcpkg-cache'
-New-Item -ItemType Directory -Path "$VcpkgCache\registries", "$VcpkgCache\downloads", "$VcpkgCache\archives", "$VcpkgCache\temp" -Force | Out-Null
-if (-not $env:X_VCPKG_REGISTRIES_CACHE) { $env:X_VCPKG_REGISTRIES_CACHE = "$VcpkgCache\registries" }
-if (-not $env:VCPKG_DOWNLOADS)          { $env:VCPKG_DOWNLOADS = "$VcpkgCache\downloads" }
-if (-not $env:VCPKG_DEFAULT_BINARY_CACHE) { $env:VCPKG_DEFAULT_BINARY_CACHE = "$VcpkgCache\archives" }
+if (-not $env:CI) {
+    # vcpkg caches default to %LOCALAPPDATA% (C:). Redirect them to the repo drive:
+    # C: is out of disk space on this machine, which makes registry fetch fail with
+    # "No space left on device" and manifests report every port as "does not exist".
+    $VcpkgCache = Join-Path $RepoRoot '.vcpkg-cache'
+    New-Item -ItemType Directory -Path "$VcpkgCache\registries", "$VcpkgCache\downloads", "$VcpkgCache\archives", "$VcpkgCache\temp" -Force | Out-Null
+    if (-not $env:X_VCPKG_REGISTRIES_CACHE) { $env:X_VCPKG_REGISTRIES_CACHE = "$VcpkgCache\registries" }
+    if (-not $env:VCPKG_DOWNLOADS)          { $env:VCPKG_DOWNLOADS = "$VcpkgCache\downloads" }
+    if (-not $env:VCPKG_DEFAULT_BINARY_CACHE) { $env:VCPKG_DEFAULT_BINARY_CACHE = "$VcpkgCache\archives" }
 
-# C: is full; MSVC/Ninja write temp files to %TEMP% which would fail builds.
-$env:TMP = "$VcpkgCache\temp"; $env:TEMP = "$VcpkgCache\temp"
+    # C: is full; MSVC/Ninja write temp files to %TEMP% which would fail builds.
+    $env:TMP = "$VcpkgCache\temp"; $env:TEMP = "$VcpkgCache\temp"
 
-# vcpkg's own tool downloads (cmake, ninja) stall through this machine's proxy.
-# Use system tools instead; vcpkg's previously downloaded toolset (7zip, ninja)
-# is exposed on PATH so 'system' resolution finds them.
-$env:VCPKG_FORCE_SYSTEM_BINARIES = '1'
-Get-ChildItem "$VcpkgRoot\downloads\tools", "K:\DevinData\vcpkg-cache\downloads\tools" -Directory -ErrorAction SilentlyContinue |
-    ForEach-Object { $env:PATH = "$($_.FullName);$env:PATH" }
-if (-not (Get-Command 7z, 7za -ErrorAction SilentlyContinue)) {
-    try {
-        $found7z = (& $VcpkgExe fetch 7zip 2>$null) | Select-Object -Last 1
-        if ($found7z -and (Test-Path $found7z)) {
-            $env:PATH = "$(Split-Path $found7z -Parent);$env:PATH"
-        }
-    } catch {}
+    # vcpkg's own tool downloads (cmake, ninja) stall through this machine's proxy.
+    # Use system tools instead; vcpkg's previously downloaded toolset (7zip, ninja)
+    # is exposed on PATH so 'system' resolution finds them.
+    $env:VCPKG_FORCE_SYSTEM_BINARIES = '1'
+    Get-ChildItem "$VcpkgRoot\downloads\tools", "K:\DevinData\vcpkg-cache\downloads\tools" -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { $env:PATH = "$($_.FullName);$env:PATH" }
+    if (-not (Get-Command 7z, 7za -ErrorAction SilentlyContinue)) {
+        try {
+            $found7z = (& $VcpkgExe fetch 7zip 2>$null) | Select-Object -Last 1
+            if ($found7z -and (Test-Path $found7z)) {
+                $env:PATH = "$(Split-Path $found7z -Parent);$env:PATH"
+            }
+        } catch {}
+    }
 }
 
 # Proxy: vcpkg/curl need the http:// scheme prefix or SSL fails (curl 35).
@@ -129,6 +131,18 @@ try {
         if (-not $SkipBuild) {
             # 1) libvterm (static lib, built per-arch)
             Write-Host "--- libvterm ($platform) ---" -ForegroundColor Yellow
+            if (-not (Test-Path "libvterm\src\vterm.c")) {
+                Write-Host "Cloning neovim/libvterm..." -ForegroundColor Yellow
+                git clone https://github.com/neovim/libvterm libvterm
+                $vtermRef = if ($env:LIBVTERM_REF) { $env:LIBVTERM_REF } else { '934bc2fbf21800ac3458a499df8820ca5fb45fd3' }
+                git -C libvterm checkout "$vtermRef"
+                if (Test-Path "$RepoRoot\cmake\libvterm-windows.patch") {
+                    git -C libvterm apply "$RepoRoot\cmake\libvterm-windows.patch"
+                }
+            }
+            if (-not (Test-Path "libvterm\CMakeLists.txt") -and (Test-Path "$RepoRoot\cmake\CMakeLists.libvterm.txt")) {
+                Copy-Item "$RepoRoot\cmake\CMakeLists.libvterm.txt" "libvterm\CMakeLists.txt" -Force
+            }
             cmake -S libvterm -B $libvtermDir -G $Generator -A $platform @InstanceArg
             if ($LASTEXITCODE) { throw "libvterm configure failed ($a)" }
             cmake --build $libvtermDir --config $Configuration
