@@ -233,13 +233,9 @@ bool SyncEngine::EnsureStore() {
     auto& st = SyncState::Instance();
     if (!st.Joined()) return false;
     std::lock_guard<std::mutex> lk(m_storeMtx);
-    if (st.Sandbox()) {
-#ifdef OTERM_APPLE_IAP
-        if (st.Server() != kAccountOrigin || License::Instance().SandboxTicket().empty()) return false;
-#else
+    if (st.Sandbox() &&
+        (st.Server() != kAccountOrigin || License::Instance().SandboxTicket().empty()))
         return false;
-#endif
-    }
     if (!m_store) {
         m_store = std::make_unique<SyncCloud>(st.Server(), st.Ns(), st.Secret(),
                                             st.Sandbox() ? "SB-" : License::Instance().Key());

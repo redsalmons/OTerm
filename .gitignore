@@ -105,7 +105,6 @@ third_party/
 
 # Local release notes and packaging scripts
 RELEASE_NOTES_*.md
-build_installer.ps1
 package_iexpress.ps1
 package_makecab.ps1
 package_simple.ps1
