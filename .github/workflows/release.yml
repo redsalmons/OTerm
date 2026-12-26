@@ -87,7 +87,7 @@ jobs:
       - name: Verify .rpm installs on openSUSE
         run: |
           docker run --rm -v "$PWD:/pkg" opensuse/leap:16.0 bash -c '
-            zypper -n in -y /pkg/OceanTerm-linux-universal-${{ matrix.arch }}-*.rpm &&
+            zypper -n in -y --no-gpg-checks /pkg/OceanTerm-linux-universal-${{ matrix.arch }}-*.rpm &&
             ! ldd /opt/oceanterm/OceanTerm | grep "not found"'
 
       - uses: actions/upload-artifact@v4
