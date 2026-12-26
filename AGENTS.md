@@ -1,5 +1,22 @@
 # OceanTerm Agent Notes
 
+## Project map (4 components)
+
+| Component | Local path | Deployed at | Role |
+|---|---|---|---|
+| OceanTerm client | this repo root | GitHub `redsalmons/OTerm`; DMG / Mac App Store / Windows builds | macOS/Windows/Linux SSH terminal |
+| Account + sync service | `cfserver/` in this repo | CF Worker `oterm-sync` → `oterm-home.freedomsalmon.com`; D1 `oterm-sync` (prod) + `oterm-sync-sandbox` | OAuth sign-in, sessions, license binding check, sync-space object store |
+| License signer | `/Users/steven/workspace/oterm-licserver` (separate repo) | VPS `45.77.200.205` → `oceanterm.freedomsalmon.com`; systemd `oterm-licserver.service`; own SQLite `licserver.db` | Mints/verifies `OT-` license keys, verifies IAP receipts, tracks device activations. Holds `LIC_PRIVKEY`; reached only via mTLS from cfserver |
+| Marketing site | `freedomsalmon/` in this repo (own git repo) | CF Pages → `www.freedomsalmon.com` | Product site + downloads + privacy page, 6 locales |
+
+Deploy commands:
+
+- cfserver: `npx wrangler deploy --config wrangler.production.toml` from `cfserver/` (the checked-in `wrangler.toml` is a template with `database_id = "FILL_ME"` — always pass `--config`).
+- Website: `npx wrangler pages deploy . --project-name=freedomsalmon --branch=main` from `freedomsalmon/`.
+- Store pkg: `./package_macos_store.sh <build-number>` (profile pinned at `cmake/OceanTerm_Mac_App_Store.provisionprofile`).
+
+Data stores: account/sync data lives in CF D1 `oterm-sync`; license+device-activation records live in the licserver's own `licserver.db` on the VPS — wiping one does NOT clear the other.
+
 ## Local sandbox build with native Sign in with Apple
 
 Adhoc/`codesign -s -` signing cannot satisfy `com.apple.developer.applesignin`
