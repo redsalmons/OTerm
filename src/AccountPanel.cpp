@@ -81,7 +81,12 @@ wxBitmapBundle SignInBitmap(const oterm::SignInIconSet& icon) {
         wxMemoryInputStream in(p, n);
         return wxBitmap(wxImage(in, wxBITMAP_TYPE_PNG));
     };
-    return wxBitmapBundle::FromBitmaps({load(p16, n16), load(p32, n32)});
+    // wxVector has no std::initializer_list ctor on wx 3.2 (distro builds);
+    // a braced list there picks the iterator-pair ctor and fails to compile.
+    wxVector<wxBitmap> bitmaps;
+    bitmaps.push_back(load(p16, n16));
+    bitmaps.push_back(load(p32, n32));
+    return wxBitmapBundle::FromBitmaps(bitmaps);
 }
 
 class AccountPanel final : public wxPanel {
