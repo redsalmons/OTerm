@@ -50,7 +50,7 @@ jobs:
         run: |
           git clone https://github.com/neovim/libvterm third_party/libvterm
           git -C third_party/libvterm checkout "$LIBVTERM_REF"
-          bash third_party/libvterm/build_vterm.sh
+          bash tools/build_libvterm_macos.sh third_party/libvterm
 
       - name: Configure
         run: |
@@ -91,7 +91,7 @@ jobs:
           chmod +x build_mac/bin/OceanTerm build_x86/bin/OceanTerm
           git clone https://github.com/neovim/libvterm third_party/libvterm
           git -C third_party/libvterm checkout "$LIBVTERM_REF"
-          bash third_party/libvterm/build_vterm.sh
+          bash tools/build_libvterm_macos.sh third_party/libvterm
 
       - name: Package unsigned DMG
         run: OTERM_SIGN_IDENTITY=- OTERM_NOTARIZE=0 ./package_macos_universal.sh

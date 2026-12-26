@@ -44,9 +44,9 @@ All CI artifacts are currently **unsigned/ad-hoc** (`OTERM_SIGN_IDENTITY=-`,
   paid `macos-*-intel` larger runner or a self-hosted Intel Mac.
 - `libvterm` is **not a vcpkg port** (and Homebrew bottles require macOS 26,
   breaking the macOS 11 floor), so CI clones `neovim/libvterm` at a pinned
-  commit and runs `third_party/libvterm/build_vterm.sh`, which installs
+  commit and runs `tools/build_libvterm_macos.sh`, which installs
   headers + `libvterm.dylib` + `vterm.pc` into `vcpkg_installed/<triplet>`.
-- `build_vterm.sh` builds **both** arches every run, so the DMG merge job can
+- `build_libvterm_macos.sh` builds **both** arches every run, so the DMG merge job can
   regenerate the libvterm dylibs itself instead of restoring a multi-hundred-MB
   vcpkg cache — the binary's only dynamic dependency is
   `@rpath/libvterm.dylib` (everything else is static per the overlay triplets).
@@ -88,7 +88,7 @@ Blocked on two inputs that exist only on the Windows build machine:
 
 ```bash
 # macOS universal DMG (this machine)
-third_party/libvterm/build_vterm.sh
+tools/build_libvterm_macos.sh
 cmake -B build_x86 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 && cmake --build build_x86
 cmake -B build_mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64  && cmake --build build_mac
 ./package_macos_universal.sh        # signed+notarized; OTERM_SIGN_IDENTITY=- OTERM_NOTARIZE=0 for unsigned
