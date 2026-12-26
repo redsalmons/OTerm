@@ -144,6 +144,7 @@ bool SyncState::Load() {
         m_floorVersion = j.value("floor_version", 0L);
         m_lastManifest = j.value("last_manifest", "");
         m_lastSyncAt = j.value("last_sync_at", 0L);
+        m_lastError = j.value("last_error", "");
         m_publicDer = CryptoUtils::Base64Decode(j.value("pubkey", ""));
         m_tombstones.clear();
         if (j.contains("tombstones") && j["tombstones"].is_object()) {
@@ -172,6 +173,7 @@ bool SyncState::Save() {
     j["floor_version"] = m_floorVersion;
     j["last_manifest"] = m_lastManifest;
     j["last_sync_at"] = m_lastSyncAt;
+    if (!m_lastError.empty()) j["last_error"] = m_lastError;
     j["pubkey"] = CryptoUtils::Base64Encode(m_publicDer);
     j["tombstones"] = m_tombstones;
     return GlobalConfig::WriteFileAtomic(SyncDir() + "/state.json", j.dump(2));

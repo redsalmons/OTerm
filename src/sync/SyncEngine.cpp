@@ -262,14 +262,20 @@ void SyncEngine::WorkerMain() {
         lk.unlock();
         m_cv.notify_all();   // wake Flush() waiters
         lk.lock();
+        auto& st = SyncState::Instance();
         if (ok) {
             m_dirty = false;
             m_lastError.clear();
             m_lastSyncAt = (long)time(nullptr);
-            SyncState::Instance().SetLastSyncAt(m_lastSyncAt);
-            SyncState::Instance().Save();
+            st.SetLastSyncAt(m_lastSyncAt);
+            st.SetLastError("");
+            st.Save();
         } else {
             m_lastError = err;
+            // Persist so a wedged/failing sync is diagnosable after the fact
+            // — in-memory m_lastError is only visible on the live status line.
+            st.SetLastError(err);
+            st.Save();
             if (push) m_dirty = true; // retry on next request
         }
     }

@@ -61,6 +61,10 @@ public:
     long LastSyncAt() const { return m_lastSyncAt; }
     void SetLastSyncAt(long t) { m_lastSyncAt = t; }
 
+    // ---- diagnostics ----
+    const std::string& LastError() const { return m_lastError; }
+    void SetLastError(const std::string& e) { m_lastError = e; }
+
 private:
     SyncState() = default;
     std::string SyncDir() const;
@@ -82,4 +86,5 @@ private:
     std::string m_lastManifest;
     std::map<std::string, long> m_tombstones;
     long m_lastSyncAt = 0;
+    std::string m_lastError;
 };

@@ -15,6 +15,8 @@ typedef int socklen_t;
 #include <netdb.h>
 #include <unistd.h>
 #include <arpa/inet.h>
+#include <fcntl.h>
+#include <cerrno>
 #endif
 
 #include <cstring>
@@ -50,6 +52,56 @@ void InitSocketsOnce() {
 #endif
 }
 
+// Bound every blocking phase: a stalled request must fail fast — one hung
+// call would otherwise wedge the sync worker until the app is restarted.
+constexpr int kTimeoutSec = 15;
+
+void SetIoTimeout(int fd) {
+#ifdef _WIN32
+    DWORD ms = kTimeoutSec * 1000;
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, (const char*)&ms, sizeof(ms));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, (const char*)&ms, sizeof(ms));
+#else
+    timeval tv{kTimeoutSec, 0};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+#endif
+}
+
+bool ConnectWithTimeout(int fd, const sockaddr* addr, socklen_t len) {
+#ifdef _WIN32
+    u_long nb = 1;
+    ioctlsocket(fd, FIONBIO, &nb);
+    const int rc = connect(fd, addr, len);
+    const bool pending = rc != 0 && WSAGetLastError() == WSAEWOULDBLOCK;
+#else
+    const int flags = fcntl(fd, F_GETFL, 0);
+    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    const int rc = connect(fd, addr, len);
+    const bool pending = rc != 0 && errno == EINPROGRESS;
+#endif
+    bool ok = rc == 0;
+    if (pending) {
+        fd_set w;
+        FD_ZERO(&w);
+        FD_SET(fd, &w);
+        timeval tv{kTimeoutSec, 0};
+        if (select(fd + 1, nullptr, &w, nullptr, &tv) > 0) {
+            int err = 0;
+            socklen_t el = sizeof(err);
+            ok = getsockopt(fd, SOL_SOCKET, SO_ERROR, (char*)&err, &el) == 0 &&
+                 err == 0;
+        }
+    }
+#ifdef _WIN32
+    nb = 0;
+    ioctlsocket(fd, FIONBIO, &nb);
+#else
+    fcntl(fd, F_SETFL, flags);
+#endif
+    return ok;
+}
+
 int ConnectTcp(const std::string& host, int port) {
     struct addrinfo hints = {}, *res = nullptr;
     hints.ai_family = AF_UNSPEC;
@@ -61,7 +113,10 @@ int ConnectTcp(const std::string& host, int port) {
     for (struct addrinfo* p = res; p; p = p->ai_next) {
         fd = (int)socket(p->ai_family, p->ai_socktype, p->ai_protocol);
         if (fd < 0) continue;
-        if (connect(fd, p->ai_addr, (socklen_t)p->ai_addrlen) == 0) break;
+        if (ConnectWithTimeout(fd, p->ai_addr, (socklen_t)p->ai_addrlen)) {
+            SetIoTimeout(fd);
+            break;
+        }
 #ifdef _WIN32
         closesocket(fd);
 #else
@@ -194,10 +249,20 @@ SyncHttpClient::Response SyncHttpClient::Request(
             }
             sent += (size_t)n;
         }
+        bool clean = false;
         for (;;) {
             int n = SSL_read(ssl.get(), buf, sizeof(buf));
-            if (n <= 0) break;
+            if (n <= 0) {
+                // ZERO_RETURN = orderly close; anything else (incl. recv
+                // timeout) means the body may be truncated — fail loudly.
+                clean = SSL_get_error(ssl.get(), n) == SSL_ERROR_ZERO_RETURN;
+                break;
+            }
             raw.append(buf, (size_t)n);
+        }
+        if (!clean) {
+            resp.error = "read error";
+            return resp;
         }
     }
 
