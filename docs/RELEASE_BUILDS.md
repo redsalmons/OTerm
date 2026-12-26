@@ -25,15 +25,24 @@ packages and the App Store build all follow.
 
 ## Signing
 
-All CI artifacts are currently **unsigned/ad-hoc** (`OTERM_SIGN_IDENTITY=-`,
-`OTERM_NOTARIZE=0`). Consequences:
+The DMG is **Developer ID signed + notarized automatically when the repo
+secrets are present**; without them it falls back to ad-hoc signing +
+`OTERM_NOTARIZE=0` (Gatekeeper warns on first open; users right-click → Open
+or `xattr -rc`).
 
-- macOS DMG: Gatekeeper quarantine warning on first open; users must
-  right-click → Open or `xattr -rc`. To ship signed+notarized DMGs, import the
-  Developer ID cert as a base64 `.p12` secret and a notarytool credential into
-  repo secrets, then wire them into the `macos-dmg` job.
-- Windows exe: SmartScreen warning until a code-signing cert is added.
-- Linux tarballs: no signing needed.
+Required secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Content |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | `base64` of the exported **Developer ID Application** `.p12` |
+| `MACOS_CERTIFICATE_P12_PASSWORD` | the `.p12` export password |
+| `MACOS_SIGN_IDENTITY` | optional; defaults to `Developer ID Application: bo yang (327627V6NR)` |
+| `NOTARY_KEY_P8` | App Store Connect API key contents (the `.p8` file) |
+| `NOTARY_KEY_ID` | the API key's Key ID |
+| `NOTARY_ISSUER_ID` | the ASC issuer ID |
+
+Windows exe: SmartScreen warning until a code-signing cert is added.
+Linux tarballs: no signing needed.
 
 ## macOS pipeline notes
 

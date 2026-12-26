@@ -232,21 +232,30 @@ ln -sf /Applications "$BUNDLE_DIR/dmg_staging/Applications"
 (cd "$BUNDLE_DIR/dmg_staging" && hdiutil create -volname "${APP_NAME}" -srcfolder . -ov -format UDZO "../$DMG_NAME")
 
 # ---------- notarize + staple (opt-in for release builds) ----------
-# Requires a Developer ID signature (OTERM_SIGN_IDENTITY) and a stored
-# notarytool credential profile (OTERM_NOTARY_PROFILE). Create the profile once:
-#   xcrun notarytool store-credentials <profile> --apple-id <id> --team-id <tid> --password <app-specific-pw>
+# Requires a Developer ID signature (OTERM_SIGN_IDENTITY). Credentials come
+# from env, first match wins:
+#   OTERM_NOTARY_KEY_PATH + OTERM_NOTARY_KEY_ID + OTERM_NOTARY_ISSUER_ID
+#       App Store Connect API key (.p8) — used by CI
+#   OTERM_NOTARY_APPLE_ID + OTERM_NOTARY_PASSWORD + OTERM_NOTARY_TEAM_ID
+#       Apple ID + app-specific password
+#   OTERM_NOTARY_PROFILE (default "oceanterm")
+#       notarytool keychain profile — local dev; create once via
+#       xcrun notarytool store-credentials <profile> --apple-id <id> --team-id <tid> --password <app-specific-pw>
 if [ "${OTERM_NOTARIZE:-1}" = "1" ]; then
     if [ "$SIGN_ID" = "-" ]; then
         echo "ERROR: notarization requires a Developer ID identity; set OTERM_SIGN_IDENTITY" >&2
         exit 1
     fi
-    PROFILE="${OTERM_NOTARY_PROFILE:-oceanterm}"
-    if [ -z "$PROFILE" ]; then
-        echo "ERROR: set OTERM_NOTARY_PROFILE (see notarytool store-credentials)" >&2
-        exit 1
+    NOTARY_ARGS=()
+    if [ -n "${OTERM_NOTARY_KEY_PATH:-}" ]; then
+        NOTARY_ARGS=(--key "$OTERM_NOTARY_KEY_PATH" --key-id "$OTERM_NOTARY_KEY_ID" --issuer "$OTERM_NOTARY_ISSUER_ID")
+    elif [ -n "${OTERM_NOTARY_APPLE_ID:-}" ]; then
+        NOTARY_ARGS=(--apple-id "$OTERM_NOTARY_APPLE_ID" --password "$OTERM_NOTARY_PASSWORD" --team-id "$OTERM_NOTARY_TEAM_ID")
+    else
+        NOTARY_ARGS=(--keychain-profile "${OTERM_NOTARY_PROFILE:-oceanterm}")
     fi
     echo "Submitting $DMG_NAME for notarization (this can take several minutes)..."
-    xcrun notarytool submit "$BUNDLE_DIR/$DMG_NAME" --keychain-profile "$PROFILE" --wait
+    xcrun notarytool submit "$BUNDLE_DIR/$DMG_NAME" "${NOTARY_ARGS[@]}" --wait
     echo "Stapling notarization ticket to DMG and app bundle..."
     xcrun stapler staple "$BUNDLE_DIR/$DMG_NAME"
     xcrun stapler staple "$APP_BUNDLE"
