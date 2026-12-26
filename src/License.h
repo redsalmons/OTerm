@@ -35,6 +35,11 @@ public:
     bool Pro() const;
     bool SetSandbox(const std::string& ticket, int64_t expires);
     std::string SandboxTicket() const;
+    // While a session is pending /me verification the account service is the
+    // source of truth: locally persisted keys and sandbox tickets must not
+    // surface as Pro (stale files, copied keys, offline caches). Cleared on
+    // sign-out so the manual self-hosted key path still works.
+    void SetLocalSuppressed(bool suppressed);
     Info GetInfo() const;
     bool Activated() const;
     std::string LastError() const;
@@ -75,4 +80,5 @@ private:
     std::string m_deviceId;
     std::string m_sandboxTicket;
     int64_t m_sandboxExpiry = 0;
+    bool m_localSuppressed = false;
 };

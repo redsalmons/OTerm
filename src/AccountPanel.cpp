@@ -255,6 +255,15 @@ class AccountPanel final : public wxPanel {
             }
             if (result.status != 200) {
                 const bool retry = refreshing && (!result.status || result.status >= 500);
+                if (refreshing) {
+                    // A failed refresh must not display residual account
+                    // data: the service never confirmed this session, so
+                    // the cached name/lid are dropped and locally stored
+                    // keys suppressed until verification succeeds.
+                    accountName.clear();
+                    accountLid.clear();
+                    License::Instance().SetLocalSuppressed(true);
+                }
                 Idle(tr(AccountFailure(result)));
                 if (retry) reconnect.StartOnce(60000);
                 return;
@@ -312,6 +321,7 @@ class AccountPanel final : public wxPanel {
         session = token;
         accountName.clear();
         accountLid.clear();
+        License::Instance().SetLocalSuppressed(true);
         AccountCache{session, {}, {}}.Save();
         UpdatePanels();
 #ifdef OTERM_APPLE_IAP
@@ -361,6 +371,11 @@ class AccountPanel final : public wxPanel {
                 if (!license.SetSandbox(ticket, expiry))
                     return Idle(tr("License activation failed."));
             }
+            // While signed in the service's word is final: only a delivered
+            // license or live sandbox grant lifts suppression of locally
+            // persisted keys (stale files, copied keys, offline caches).
+            license.SetLocalSuppressed(!data.at("pro").get<bool>() &&
+                                       license.SandboxTicket().empty());
             wxString notice;
             const auto saved = AccountCache::Load();
             if ((saved.token != session || saved.lid != accountLid || saved.name != name) &&
@@ -401,10 +416,12 @@ class AccountPanel final : public wxPanel {
 #endif
         if (session.empty()) {
             const auto stored = AccountCache::Load();
+            // Only the token is trusted — it is the credential /me needs.
+            // Cached name/lid are residual data: they display only after
+            // the service confirms this session.
             session = stored.token;
-            accountLid = stored.lid;
-            accountName = wxString::FromUTF8(stored.name);
         }
+        if (!session.empty()) License::Instance().SetLocalSuppressed(true);
 #ifdef OTERM_APPLE_IAP
         Iap::SetSession(session);
 #endif
@@ -434,6 +451,7 @@ class AccountPanel final : public wxPanel {
         Iap::SetSession("");
 #endif
         License::Instance().SetSandbox("", 0);
+        License::Instance().SetLocalSuppressed(false);
         AccountCache::Clear();
         ClearAccountLicense();
         UpdatePanels(message);
@@ -601,6 +619,9 @@ void RestoreAccountSession() {
     const auto stored = AccountCache::Load();
     if (stored.token.empty()) return;
     session = stored.token;
+    // Until the service confirms this session, locally persisted keys and
+    // tickets must not surface as Pro — residual data is not an entitlement.
+    License::Instance().SetLocalSuppressed(true);
 #ifdef OTERM_APPLE_IAP
     Iap::SetSession(session);
 #endif
@@ -621,6 +642,8 @@ void RestoreAccountSession() {
             if (sb != data.end() && sb->is_object())
                 license.SetSandbox(sb->value("ticket", std::string{}),
                                    sb->value("expires_at", int64_t{0}));
+            license.SetLocalSuppressed(!data.at("pro").get<bool>() &&
+                                       license.SandboxTicket().empty());
             if ((data.at("pro").get<bool>() || !license.SandboxTicket().empty()) &&
                 !SyncState::Instance().Joined())
                 EnrollSyncCore(token, data.at("id").get<std::string>());

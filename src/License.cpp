@@ -131,9 +131,15 @@ std::string License::Key() const {
 
 License::Access License::GetAccess() const {
     std::lock_guard<std::mutex> lk(m_mtx);
+    if (m_localSuppressed) return {Entitlement::Free};
     if (m_info.valid) return {Entitlement::Pro};
     if (m_sandboxExpiry > std::time(nullptr)) return {Entitlement::SandboxPro, m_sandboxExpiry};
     return {Entitlement::Free};
+}
+
+void License::SetLocalSuppressed(bool suppressed) {
+    std::lock_guard<std::mutex> lk(m_mtx);
+    m_localSuppressed = suppressed;
 }
 
 bool License::Pro() const {
