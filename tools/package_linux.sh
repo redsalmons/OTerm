@@ -56,7 +56,14 @@ deb)
 
     # Resolved from the binary's DT_NEEDED against the installed distro
     # packages — tracks whatever wx/libuv/ssh2/vterm versions the image ships.
-    DEPS="$(dpkg-shlibdeps -O "build/bin/OceanTerm" | sed 's/^shlibs:Depends=//')"
+    # dpkg-shlibdeps insists on running inside a debian source tree, so give
+    # it a minimal debian/control to read.
+    SHLIB="$ROOT/.pkg-shlibdeps"
+    rm -rf "$SHLIB" && mkdir -p "$SHLIB/debian"
+    printf 'Source: %s\nPackage: %s\nArchitecture: %s\nMaintainer: bo yang <yangbo_889@163.com>\nDescription: x\n' \
+        "$PKG" "$PKG" "$DEBARCH" > "$SHLIB/debian/control"
+    DEPS="$(cd "$SHLIB" && dpkg-shlibdeps -O "$ROOT/build/bin/OceanTerm" | sed 's/^shlibs:Depends=//')"
+    rm -rf "$SHLIB"
     INSTALLED_SIZE="$(du -sk "$ST" | cut -f1)"
     cat > "$ST/DEBIAN/control" <<EOF
 Package: $PKG
