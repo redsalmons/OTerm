@@ -93,6 +93,12 @@ set(SOURCES
     src/UrlScheme.cpp
 )
 
+# Static vcpkg build for the universal Linux package: wx/libuv/libssh2/
+# libvterm/curl/openssl link statically from vcpkg_installed/<triplet>
+# (point CMAKE_PREFIX_PATH at it) while the desktop stack — GTK3, freetype,
+# fontconfig, GL — stays dynamic since GTK loads its modules via dlopen.
+option(OTERM_STATIC_LINUX "Link vcpkg deps statically for the universal Linux package" OFF)
+
 if(WIN32)
     # ---- Windows: dependencies provided by vcpkg ----
     find_package(nlohmann_json CONFIG REQUIRED)
@@ -148,27 +154,35 @@ else()
     find_package(PkgConfig REQUIRED)
     find_package(nlohmann_json QUIET CONFIG)
 
-    pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm)
-    pkg_check_modules(LIBUV REQUIRED IMPORTED_TARGET libuv)
-    pkg_check_modules(LIBSSH2 REQUIRED IMPORTED_TARGET libssh2)
+    if(OTERM_STATIC_LINUX)
+        # Same CONFIG targets as the Windows branch, resolving to the
+        # static libraries vcpkg installed for this triplet.
+        find_package(wxWidgets CONFIG REQUIRED COMPONENTS core base gl net html)
+        find_package(libuv CONFIG REQUIRED)
+        find_package(Libssh2 CONFIG REQUIRED)
+    else()
+        pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm)
+        pkg_check_modules(LIBUV REQUIRED IMPORTED_TARGET libuv)
+        pkg_check_modules(LIBSSH2 REQUIRED IMPORTED_TARGET libssh2)
 
-    find_program(WX_CONFIG_EXECUTABLE wx-config REQUIRED)
-    execute_process(
-        COMMAND ${WX_CONFIG_EXECUTABLE} --cxxflags
-        OUTPUT_VARIABLE WX_CXXFLAGS
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
-    execute_process(
-        COMMAND ${WX_CONFIG_EXECUTABLE} --libs core,base,gl,net,adv,html
-        OUTPUT_VARIABLE WX_LIBS
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
-    # vcpkg's wx-config emits SDK framework paths (e.g. .../OpenGL.framework)
-    # which ld64 rejects; rewrite them to -framework <name>.
-    if(APPLE)
-        string(REGEX REPLACE "(/[^ ]*)/([^/ ]+)\\.framework" "-framework \\2" WX_LIBS "${WX_LIBS}")
+        find_program(WX_CONFIG_EXECUTABLE wx-config REQUIRED)
+        execute_process(
+            COMMAND ${WX_CONFIG_EXECUTABLE} --cxxflags
+            OUTPUT_VARIABLE WX_CXXFLAGS
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+        )
+        execute_process(
+            COMMAND ${WX_CONFIG_EXECUTABLE} --libs core,base,gl,net,adv,html
+            OUTPUT_VARIABLE WX_LIBS
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+        )
+        # vcpkg's wx-config emits SDK framework paths (e.g. .../OpenGL.framework)
+        # which ld64 rejects; rewrite them to -framework <name>.
+        if(APPLE)
+            string(REGEX REPLACE "(/[^ ]*)/([^/ ]+)\\.framework" "-framework \\2" WX_LIBS "${WX_LIBS}")
+        endif()
+        separate_arguments(WX_CXXFLAGS_LIST NATIVE_COMMAND "${WX_CXXFLAGS}")
     endif()
-    separate_arguments(WX_CXXFLAGS_LIST NATIVE_COMMAND "${WX_CXXFLAGS}")
 
     if(APPLE)
         list(APPEND SOURCES
@@ -195,6 +209,7 @@ else()
 
     target_include_directories(OceanTerm PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
+        $<$<BOOL:${OTERM_STATIC_LINUX}>:${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvterm/include>
     )
 
     target_compile_options(OceanTerm PRIVATE
@@ -203,10 +218,28 @@ else()
         ${WX_CXXFLAGS_LIST}
     )
 
+    if(OTERM_STATIC_LINUX)
+        target_link_libraries(OceanTerm PRIVATE
+            wx::core
+            wx::base
+            wx::gl
+            wx::net
+            wx::html
+            $<IF:$<TARGET_EXISTS:libuv::uv_a>,libuv::uv_a,libuv::uv>
+            libssh2::libssh2
+            ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvterm/build-linux/libvterm.a
+        )
+        if(TARGET wx::adv)
+            target_link_libraries(OceanTerm PRIVATE wx::adv)
+        endif()
+    else()
+        target_link_libraries(OceanTerm PRIVATE
+            PkgConfig::VTERM
+            PkgConfig::LIBUV
+            PkgConfig::LIBSSH2
+        )
+    endif()
     target_link_libraries(OceanTerm PRIVATE
-        PkgConfig::VTERM
-        PkgConfig::LIBUV
-        PkgConfig::LIBSSH2
         OpenGL::GL
         OpenSSL::Crypto
         OpenSSL::SSL
@@ -276,7 +309,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/config)
     )
 endif()
 
-if(WIN32)
+if(WIN32 OR OTERM_STATIC_LINUX)
     find_package(CURL CONFIG REQUIRED)
     target_link_libraries(OceanTerm PRIVATE CURL::libcurl)
 elseif(NOT APPLE)

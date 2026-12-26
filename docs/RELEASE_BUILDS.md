@@ -15,12 +15,10 @@ packages and the App Store build all follow.
 | Artifact | Runner / environment | Toolchain | Status |
 |---|---|---|---|
 | `OceanTerm-macos-universal-<ver>.dmg` | **local Mac** | vcpkg (overlay triplets, minos 11.0 deps / 12.0 app) + `package_macos_universal.sh` | local |
-| `OceanTerm-linux-ubuntu-x86_64-<ver>.deb` | `ubuntu-latest` | apt deps + CMake/Ninja | active |
-| `OceanTerm-linux-ubuntu-arm64-<ver>.deb` | `ubuntu-24.04-arm` | same | active |
-| `OceanTerm-linux-fedora-x86_64-<ver>.rpm` | `fedora:latest` container on `ubuntu-latest` | dnf deps + CMake/Ninja | active |
-| `OceanTerm-linux-fedora-arm64-<ver>.rpm` | `fedora:latest` container on `ubuntu-24.04-arm` | same | active |
-| `OceanTerm-linux-opensuse-x86_64-<ver>.rpm` | `opensuse/leap:16.0` container on `ubuntu-latest` | zypper deps + CMake/Ninja | active |
-| `OceanTerm-linux-opensuse-arm64-<ver>.rpm` | `opensuse/leap:16.0` container on `ubuntu-24.04-arm` | same | active |
+| `OceanTerm-linux-universal-x86_64-<ver>.deb` | `ubuntu-22.04` | vcpkg-static wx/uv/ssh2/vterm/curl/ssl + dynamic GTK stack | active |
+| `OceanTerm-linux-universal-x86_64-<ver>.rpm` | same | same binary, soname Requires — Fedora + openSUSE | active |
+| `OceanTerm-linux-universal-arm64-<ver>.deb` | `ubuntu-22.04-arm` | same | active |
+| `OceanTerm-linux-universal-arm64-<ver>.rpm` | same | same | active |
 | `OceanTerm-win-x64-v<ver>-setup.exe` | `windows-2022` + vcpkg `x64-windows` | `build_installer.ps1` + `package_windows.nsi` (NSIS) | active |
 | `OceanTerm-win-arm64-v<ver>-setup.exe` | `windows-2022` cross-compile + vcpkg `arm64-windows` | same | active |
 | `OceanTerm-win-x86-v<ver>-setup.exe` | `windows-2022` + vcpkg `x86-windows` | same | active |
@@ -66,12 +64,17 @@ packages and the App Store build all follow.
 - Fedora/openSUSE name their wx launcher `wx-config-3.2` / `wx-config-3_2`;
   the workflow symlinks whichever variant exists to `wx-config` before
   configuring.
-- `tools/package_linux.sh` produces **native packages with real dependency
-  declarations**: `.deb` on Ubuntu (Depends resolved by `dpkg-shlibdeps`),
-  `.rpm` on Fedora/openSUSE (auto `Requires:` from rpmbuild). Payload lands
-  in `/opt/oceanterm/` — the app resolves `locales/` and `manual/` relative
-  to the executable — with an `/usr/bin/oceanterm` symlink, a `.desktop`
-  entry and the `OceanTerm.svg` icon.
+- **Universal packaging** (`tools/package_linux.sh`, `OTERM_STATIC_LINUX=ON`):
+  wx/libuv/libssh2/libvterm/curl/openssl link statically via vcpkg, so the
+  binary only NEEDs the desktop stack (GTK3/glib/freetype/fontconfig/GL).
+  Built on the oldest supported LTS, the `.deb` Depends carry
+  `name | nameT64` alternatives so one package installs on Ubuntu 22.04 and
+  24.04+; the `.rpm` keeps rpmbuild's soname-level `Requires:` which Fedora
+  and openSUSE resolve identically. CI verifies by actually installing each
+  package inside ubuntu:24.04 / fedora / opensuse containers.
+  Payload lands in `/opt/oceanterm/` — the app resolves `locales/` and
+  `manual/` relative to the executable — with an `/usr/bin/oceanterm`
+  symlink, a `.desktop` entry and the `OceanTerm.svg` icon.
 
 ## Windows pipeline
 

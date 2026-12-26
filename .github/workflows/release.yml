@@ -12,15 +12,20 @@ env:
 
 jobs:
   # ---------------------------------------------------------------- Linux --
-  linux-ubuntu:
-    name: Ubuntu ${{ matrix.arch }}
+  # One universal binary per arch: vcpkg-static wx/uv/ssh2/vterm/curl/ssl,
+  # dynamic GTK3 stack. Built on ubuntu-22.04 (oldest supported glibc) so the
+  # same .deb installs on 22.04+ and the same .rpm on Fedora and openSUSE.
+  linux-universal:
+    name: Linux ${{ matrix.arch }} (universal)
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { arch: x86_64, runner: ubuntu-latest }
-          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { arch: x86_64, runner: ubuntu-22.04, triplet: x64-linux }
+          - { arch: arm64, runner: ubuntu-22.04-arm, triplet: arm64-linux }
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
     steps:
       - uses: actions/checkout@v6
 
@@ -28,73 +33,67 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build pkg-config dpkg-dev \
-            libwxgtk3.2-dev libuv1-dev libssh2-1-dev libvterm-dev \
-            libgtk-3-dev libfreetype-dev libfontconfig-dev \
-            libcurl4-openssl-dev libssl-dev libgl1-mesa-dev \
-            nlohmann-json3-dev
+            build-essential cmake ninja-build pkg-config dpkg-dev rpm \
+            libgtk-3-dev libgl1-mesa-dev libfreetype-dev libfontconfig-dev \
+            git curl zip unzip tar ca-certificates \
+            autoconf automake autoconf-archive libtool bison flex gperf perl python3
+
+      - name: Cache vcpkg installed
+        uses: actions/cache@v4
+        with:
+          path: vcpkg_installed
+          key: vcpkg-linux-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            vcpkg-linux-${{ matrix.triplet }}-
+
+      - name: Bootstrap vcpkg and install deps
+        run: |
+          git clone https://github.com/microsoft/vcpkg "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout 2b65c20fc66eda893aa15a15a453c3cf09500b19
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          "$VCPKG_ROOT/vcpkg" install --triplet ${{ matrix.triplet }}
+
+      - name: Build libvterm
+        run: |
+          git clone https://github.com/neovim/libvterm third_party/libvterm
+          git -C third_party/libvterm checkout 934bc2fbf21800ac3458a499df8820ca5fb45fd3
+          bash tools/build_libvterm_linux.sh third_party/libvterm
 
       - name: Build
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DOTERM_STATIC_LINUX=ON \
+            -DCMAKE_PREFIX_PATH="$PWD/vcpkg_installed/${{ matrix.triplet }}"
           cmake --build build
+          ldd build/bin/OceanTerm
 
-      - name: Package .deb
-        run: bash tools/package_linux.sh deb ubuntu
+      - name: Package .deb + .rpm
+        run: bash tools/package_linux.sh both universal
+
+      - name: Verify .deb installs on Ubuntu 24.04
+        run: |
+          docker run --rm -v "$PWD:/pkg" ubuntu:24.04 bash -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y /pkg/OceanTerm-linux-universal-${{ matrix.arch }}-*.deb
+            ! ldd /opt/oceanterm/OceanTerm | grep "not found"'
+
+      - name: Verify .rpm installs on Fedora
+        run: |
+          docker run --rm -v "$PWD:/pkg" fedora:latest bash -c '
+            dnf -y install /pkg/OceanTerm-linux-universal-${{ matrix.arch }}-*.rpm &&
+            ! ldd /opt/oceanterm/OceanTerm | grep "not found"'
+
+      - name: Verify .rpm installs on openSUSE
+        run: |
+          docker run --rm -v "$PWD:/pkg" opensuse/leap:16.0 bash -c '
+            zypper -n in -y /pkg/OceanTerm-linux-universal-${{ matrix.arch }}-*.rpm &&
+            ! ldd /opt/oceanterm/OceanTerm | grep "not found"'
 
       - uses: actions/upload-artifact@v4
         with:
-          name: oceanterm-linux-ubuntu-${{ matrix.arch }}
-          path: OceanTerm-linux-ubuntu-*.deb
-
-  linux-distro:
-    name: ${{ matrix.distro }} ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
-    container: ${{ matrix.image }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { distro: fedora, arch: x86_64, runner: ubuntu-latest, image: fedora:latest,
-              install: "dnf -y install git gcc-c++ cmake ninja-build pkgconf-pkg-config rpm-build wxGTK-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype-devel fontconfig-devel libcurl-devel openssl-devel mesa-libGL-devel nlohmann-json-devel" }
-          - { distro: fedora, arch: arm64, runner: ubuntu-24.04-arm, image: fedora:latest,
-              install: "dnf -y install git gcc-c++ cmake ninja-build pkgconf-pkg-config rpm-build wxGTK-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype-devel fontconfig-devel libcurl-devel openssl-devel mesa-libGL-devel nlohmann-json-devel" }
-          - { distro: opensuse, arch: x86_64, runner: ubuntu-latest, image: opensuse/leap:16.0,
-              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config rpm-build wxGTK3-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
-          - { distro: opensuse, arch: arm64, runner: ubuntu-24.04-arm, image: opensuse/leap:16.0,
-              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config rpm-build wxGTK3-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
-    steps:
-      # git must exist in the image before actions/checkout can clone.
-      - name: Install dependencies
-        run: ${{ matrix.install }}
-
-      - uses: actions/checkout@v6
-
-      - name: Locate wx-config
-        # Fedora ships wx-config-3.2, openSUSE wx-config-3_2; CMake needs wx-config.
-        run: |
-          for c in wx-config wx-config-3_2 wx-config-3.2 wx-config-gtk3; do
-            if command -v "$c" >/dev/null 2>&1; then
-              mkdir -p /usr/local/bin
-              ln -sf "$(command -v "$c")" /usr/local/bin/wx-config
-              echo "wx-config -> $(command -v $c)"
-              break
-            fi
-          done
-          command -v wx-config
-
-      - name: Build
-        run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build
-
-      - name: Package .rpm
-        run: bash tools/package_linux.sh rpm ${{ matrix.distro }}
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: oceanterm-linux-${{ matrix.distro }}-${{ matrix.arch }}
-          path: OceanTerm-linux-${{ matrix.distro }}-*.rpm
+          name: oceanterm-linux-universal-${{ matrix.arch }}
+          path: OceanTerm-linux-universal-${{ matrix.arch }}-*
 
   # -------------------------------------------------------------- Windows --
   windows-build:
@@ -138,7 +137,7 @@ jobs:
   github-release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux-ubuntu, linux-distro, windows-build]
+    needs: [linux-universal, windows-build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
