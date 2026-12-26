@@ -158,9 +158,9 @@ jobs:
           - { distro: fedora, arch: arm64, runner: ubuntu-24.04-arm, image: fedora:latest,
               install: "dnf -y install git gcc-c++ cmake ninja-build pkgconf-pkg-config wxGTK-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype-devel fontconfig-devel libcurl-devel openssl-devel mesa-libGL-devel nlohmann-json-devel" }
           - { distro: opensuse, arch: x86_64, runner: ubuntu-latest, image: opensuse/leap:16.0,
-              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config wxWidgets-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
+              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config wxGTK3-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
           - { distro: opensuse, arch: arm64, runner: ubuntu-24.04-arm, image: opensuse/leap:16.0,
-              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config wxWidgets-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
+              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config wxGTK3-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
     steps:
       # git must exist in the image before actions/checkout can clone.
       - name: Install dependencies
