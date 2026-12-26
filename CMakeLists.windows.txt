@@ -87,6 +87,9 @@ else()
     set(OTERM_ARCH "arm64")
 endif()
 set(VTERM_LIB ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvterm/build-${OTERM_ARCH}/Release/vterm.lib)
+if(NOT EXISTS "${VTERM_LIB}")
+    set(VTERM_LIB ${CMAKE_CURRENT_SOURCE_DIR}/libvterm/build-${OTERM_ARCH}/Release/vterm.lib)
+endif()
 
 # Account/licensing: same knobs as the macOS target. Both values are public
 # metadata (the origin and the OAuth client id), safe to ship in binaries.

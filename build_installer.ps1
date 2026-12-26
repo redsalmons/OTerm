@@ -133,6 +133,9 @@ try {
             if ($LASTEXITCODE) { throw "libvterm configure failed ($a)" }
             cmake --build $libvtermDir --config $Configuration
             if ($LASTEXITCODE) { throw "libvterm build failed ($a)" }
+            $tpVterm = "third_party\libvterm\build-$($platform.ToLower())\Release"
+            New-Item -ItemType Directory -Path $tpVterm -Force | Out-Null
+            Copy-Item "$libvtermDir\Release\vterm.lib" "$tpVterm\vterm.lib" -Force
 
             # 2) Dependencies: vcpkg classic install (reads local K:\vcpkg\ports, no
             #    registry fetch). No-op when the triplet already has everything.
