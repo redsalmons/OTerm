@@ -167,7 +167,7 @@ UpgradeView::UpgradeView(wxWindow* parent) : wxPanel(parent) {
     site->SetNormalColour(dark() ? "#72C7FF" : "#1262AE");
     footer->Add(site, 0, wxALIGN_CENTER_VERTICAL);
     auto privacy = new wxHyperlinkCtrl(this, wxID_ANY, tr("Privacy policy"),
-                                       "https://oterm-home.freedomsalmon.com/privacy");
+                                       "https://www.freedomsalmon.com/privacy.html");
     privacy->SetNormalColour(dark() ? "#72C7FF" : "#1262AE");
     footer->Add(privacy, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(12));
     root->Add(footer, 0, wxEXPAND | wxALL, FromDIP(14));
