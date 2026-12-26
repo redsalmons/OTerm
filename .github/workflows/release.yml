@@ -1,0 +1,219 @@
+name: Release Builds
+
+# Cross-platform release artifacts — see docs/RELEASE_BUILDS.md.
+# Artifacts are unsigned/ad-hoc signed for now (OTERM_SIGN_IDENTITY=-).
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+env:
+  # Pinned for reproducibility — keep in sync with:
+  #   vcpkg-configuration.json (registry baseline) and third_party/libvterm (local clone)
+  VCPKG_REF: 2b65c20fc66eda893aa15a15a453c3cf09500b19
+  LIBVTERM_REF: 934bc2fbf21800ac3458a499df8820ca5fb45fd3
+  VCPKG_DISABLE_METRICS: "1"
+  VCPKG_ROOT: ${{ runner.temp }}/vcpkg
+
+jobs:
+  # ---------------------------------------------------------------- macOS --
+  macos-build:
+    name: macOS ${{ matrix.arch }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, triplet: x64-osx, bindir: build_x86 }
+          - { arch: arm64, triplet: arm64-osx, bindir: build_mac }
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache vcpkg deps (${{ matrix.triplet }})
+        uses: actions/cache@v4
+        with:
+          path: vcpkg_installed
+          key: vcpkg-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
+
+      - name: Bootstrap vcpkg
+        run: |
+          git clone https://github.com/microsoft/vcpkg "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout "$VCPKG_REF"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+      - name: Install vcpkg dependencies
+        # x64-osx on an arm64 host cross-compiles via the overlay triplet's
+        # VCPKG_OSX_ARCHITECTURES; host tools stay on arm64-osx.
+        run: "$VCPKG_ROOT/vcpkg" install --triplet ${{ matrix.triplet }} --host-triplet arm64-osx
+
+      - name: Build libvterm into vcpkg_installed
+        run: |
+          git clone https://github.com/neovim/libvterm third_party/libvterm
+          git -C third_party/libvterm checkout "$LIBVTERM_REF"
+          bash third_party/libvterm/build_vterm.sh
+
+      - name: Configure
+        run: |
+          cmake -B ${{ matrix.bindir }} -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build ${{ matrix.bindir }}
+
+      - name: Check architecture
+        run: file ${{ matrix.bindir }}/bin/OceanTerm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oceanterm-bin-macos-${{ matrix.arch }}
+          path: ${{ matrix.bindir }}/bin/OceanTerm
+
+  macos-dmg:
+    name: macOS universal DMG
+    needs: macos-build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+
+      # The script's default binary locations.
+      - uses: actions/download-artifact@v4
+        with: { name: oceanterm-bin-macos-arm64, path: build_mac/bin }
+      - uses: actions/download-artifact@v4
+        with: { name: oceanterm-bin-macos-x86_64, path: build_x86/bin }
+
+      - name: Build libvterm into vcpkg_installed
+        # The binary's only dylib dep is @rpath/libvterm.dylib; everything
+        # else is statically linked, so rebuilding libvterm alone gives the
+        # packager every file collect_deps() needs.
+        run: |
+          chmod +x build_mac/bin/OceanTerm build_x86/bin/OceanTerm
+          git clone https://github.com/neovim/libvterm third_party/libvterm
+          git -C third_party/libvterm checkout "$LIBVTERM_REF"
+          bash third_party/libvterm/build_vterm.sh
+
+      - name: Package unsigned DMG
+        run: OTERM_SIGN_IDENTITY=- OTERM_NOTARIZE=0 ./package_macos_universal.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oceanterm-dmg
+          path: build_universal/OceanTerm-macos-universal-*.dmg
+
+  # ---------------------------------------------------------------- Linux --
+  linux-ubuntu:
+    name: Ubuntu ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config \
+            libwxgtk3.2-dev libuv1-dev libssh2-1-dev libvterm-dev \
+            libgtk-3-dev libfreetype-dev libfontconfig-dev \
+            libcurl4-openssl-dev libssl-dev libgl1-mesa-dev \
+            nlohmann-json3-dev
+
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Package tarball
+        run: |
+          VER=$(cat VERSION)
+          STAGE=package_linux
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp build/bin/OceanTerm "$STAGE/"
+          cp -R locales "$STAGE/" 2>/dev/null || true
+          [ -d docs/manual ] && cp -R docs/manual "$STAGE/manual" || true
+          tar -czf "OceanTerm-linux-ubuntu-${{ matrix.arch }}-${VER}.tar.gz" -C "$STAGE" .
+          ls -la *.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oceanterm-linux-ubuntu-${{ matrix.arch }}
+          path: OceanTerm-linux-ubuntu-*.tar.gz
+
+  linux-distro:
+    name: ${{ matrix.distro }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { distro: fedora, arch: x86_64, runner: ubuntu-latest, image: fedora:latest,
+              install: "dnf -y install git gcc-c++ cmake ninja-build pkgconf-pkg-config wxGTK-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype-devel fontconfig-devel libcurl-devel openssl-devel mesa-libGL-devel nlohmann-json-devel" }
+          - { distro: fedora, arch: arm64, runner: ubuntu-24.04-arm, image: fedora:latest,
+              install: "dnf -y install git gcc-c++ cmake ninja-build pkgconf-pkg-config wxGTK-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype-devel fontconfig-devel libcurl-devel openssl-devel mesa-libGL-devel nlohmann-json-devel" }
+          - { distro: opensuse, arch: x86_64, runner: ubuntu-latest, image: opensuse/leap:15.6,
+              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config wxWidgets-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
+          - { distro: opensuse, arch: arm64, runner: ubuntu-24.04-arm, image: opensuse/leap:15.6,
+              install: "zypper -n in -y git gcc-c++ cmake ninja pkg-config wxWidgets-3_2-devel libuv-devel libssh2-devel libvterm-devel gtk3-devel freetype2-devel fontconfig-devel libcurl-devel libopenssl-devel Mesa-libGL-devel nlohmann_json-devel" }
+    steps:
+      # git must exist in the image before actions/checkout can clone.
+      - name: Install dependencies
+        run: ${{ matrix.install }}
+
+      - uses: actions/checkout@v6
+
+      - name: Locate wx-config
+        # Fedora ships wx-config-3.2, openSUSE wx-config-3_2; CMake needs wx-config.
+        run: |
+          for c in wx-config wx-config-3_2 wx-config-3.2 wx-config-gtk3; do
+            if command -v "$c" >/dev/null 2>&1; then
+              mkdir -p /usr/local/bin
+              ln -sf "$(command -v "$c")" /usr/local/bin/wx-config
+              echo "wx-config -> $(command -v $c)"
+              break
+            fi
+          done
+          command -v wx-config
+
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Package tarball
+        run: |
+          VER=$(cat VERSION)
+          STAGE=package_linux
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp build/bin/OceanTerm "$STAGE/"
+          cp -R locales "$STAGE/" 2>/dev/null || true
+          [ -d docs/manual ] && cp -R docs/manual "$STAGE/manual" || true
+          tar -czf "OceanTerm-linux-${{ matrix.distro }}-${{ matrix.arch }}-${VER}.tar.gz" -C "$STAGE" .
+          ls -la *.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oceanterm-linux-${{ matrix.distro }}-${{ matrix.arch }}
+          path: OceanTerm-linux-${{ matrix.distro }}-*.tar.gz
+
+  # --------------------------------------------------------------- Release --
+  github-release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [macos-dmg, linux-ubuntu, linux-distro]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
