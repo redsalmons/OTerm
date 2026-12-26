@@ -9,13 +9,16 @@ const reply = (data, status = 200) => Response.json(data, {
 });
 const error = (code, status) => reply({ error: code }, status);
 
+// Deterministic per account: a wiped/rebuilt purchase_accounts row must never
+// orphan the token already baked into an App Store transaction or Creem checkout.
 async function purchaseToken(env, accountId) {
-  const [, account] = await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO purchase_accounts VALUES (?,?)")
-      .bind(accountId, crypto.randomUUID()),
-    env.DB.prepare("SELECT account_token FROM purchase_accounts WHERE account_id=?").bind(accountId)
-  ]);
-  return account.results[0].account_token;
+  const hex = await hmac(env.STORAGE_KEY, `purchase:${accountId}`);
+  const token = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}` +
+    `-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  await env.DB.prepare(`INSERT INTO purchase_accounts VALUES (?,?)
+    ON CONFLICT(account_id) DO UPDATE SET account_token=excluded.account_token`)
+    .bind(accountId, token).run();
+  return token;
 }
 
 export async function purchaseAccount(env, user) {
@@ -25,9 +28,17 @@ export async function purchaseAccount(env, user) {
 
 // Only the winning INSERT fires the queue trigger, even on concurrent deliveries.
 async function record(env, provider, transaction, accountToken, accountId) {
-  const owner = await env.DB.prepare("SELECT account_id FROM purchase_accounts WHERE account_token=?")
-    .bind(accountToken).first();
-  if (!owner || (accountId && accountId !== owner.account_id)) return error("account_mismatch", 403);
+  if (!accountId) {
+    const owner = await env.DB.prepare(
+      "SELECT account_id FROM purchase_accounts WHERE account_token=?")
+      .bind(accountToken).first();
+    accountId = owner?.account_id;
+  }
+  // purchaseToken() re-derives the deterministic token; a mismatch means the
+  // purchase was bound under another account's token.
+  if (!accountId || accountToken !== await purchaseToken(env, accountId))
+    return error("account_mismatch", 403);
+  const owner = { account_id: accountId };
   const [insert, existing] = await env.DB.batch([
     env.DB.prepare(`INSERT INTO purchases(provider,transaction_id,account_id,created_at)
       VALUES (?,?,?,?) ON CONFLICT(provider,transaction_id) DO NOTHING`)
@@ -48,9 +59,8 @@ async function record(env, provider, transaction, accountToken, accountId) {
 // A replay can recover an existing ticket, not extend its lifetime.
 async function sandboxGrant(env, tx, user) {
   if (!env.SANDBOX_DB) return error("sandbox_disabled", 403);
-  const owner = await env.DB.prepare("SELECT account_id FROM purchase_accounts WHERE account_token=?")
-    .bind(tx.appAccountToken.toLowerCase()).first();
-  if (owner?.account_id !== user.account_id) return error("account_mismatch", 403);
+  const expected = await purchaseToken(env, user.account_id);
+  if (tx.appAccountToken.toLowerCase() !== expected) return error("account_mismatch", 403);
   const id = tx.originalTransactionId;
   const account = await sha256Hex(user.account_id);
   const ticket = "SB-" + await hmac(env.STORAGE_KEY, `sandbox:${account}:${id}`);
