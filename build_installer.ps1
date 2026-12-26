@@ -88,22 +88,28 @@ if ($env:HTTP_PROXY  -notmatch '^https?://') { $env:HTTP_PROXY  = "http://$($env
 
 # Locate the VS instance. This machine's VS is a copied install at a nonstandard path,
 # which CMake cannot auto-detect; pass -DCMAKE_GENERATOR_INSTANCE explicitly.
-$VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-$VsInstance = $null
-$VsVersion = $null
-if (Test-Path $VsWhere) {
-    $VsInstance = (& $VsWhere -latest -property installationPath) | Select-Object -First 1
-    $VsVersion  = (& $VsWhere -latest -property installationVersion) | Select-Object -First 1
-}
-if ($VsInstance) {
-    $instance = $VsInstance -replace '\\', '/'
-    # CMake 4.x requires 'version=' for instances not registered with the VS Installer
-    if ($VsVersion) { $instance = "$instance,version=$VsVersion" }
-    Write-Host "VS instance: $instance" -ForegroundColor Cyan
-    $InstanceArg = @("-DCMAKE_GENERATOR_INSTANCE=$instance")
-} else {
-    Write-Host "vswhere not found; relying on CMake's own VS detection" -ForegroundColor Yellow
-    $InstanceArg = @()
+$InstanceArg = @()
+if (-not $env:CI) {
+    $VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $VsInstance = $null
+    $VsVersion = $null
+    if (Test-Path $VsWhere) {
+        $VsInstance = (& $VsWhere -latest -version "[17.0,18.0)" -property installationPath) | Select-Object -First 1
+        $VsVersion  = (& $VsWhere -latest -version "[17.0,18.0)" -property installationVersion) | Select-Object -First 1
+        if (-not $VsInstance) {
+            $VsInstance = (& $VsWhere -latest -property installationPath) | Select-Object -First 1
+            $VsVersion  = (& $VsWhere -latest -property installationVersion) | Select-Object -First 1
+        }
+    }
+    if ($VsInstance) {
+        $instance = $VsInstance -replace '\\', '/'
+        # CMake 4.x requires 'version=' for instances not registered with the VS Installer
+        if ($VsVersion) { $instance = "$instance,version=$VsVersion" }
+        Write-Host "VS instance: $instance" -ForegroundColor Cyan
+        $InstanceArg = @("-DCMAKE_GENERATOR_INSTANCE=$instance")
+    } else {
+        Write-Host "vswhere not found; relying on CMake's own VS detection" -ForegroundColor Yellow
+    }
 }
 
 # Swap in the Windows CMakeLists for the duration of the build.
