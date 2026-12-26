@@ -133,11 +133,67 @@ jobs:
           name: oceanterm-windows-${{ matrix.arch }}
           path: OceanTerm-win-${{ matrix.arch }}-*.exe
 
+  # ----------------------------------------------------------------- macOS --
+  # Universal .dmg: two vcpkg-backed slices (arm64-osx + x64-osx) lipo'd by
+  # package_macos_universal.sh. Ad-hoc signed only — Developer ID signing and
+  # notarization stay local (no signing secrets in CI).
+  macos-universal:
+    name: macOS universal
+    runs-on: macos-latest
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache vcpkg installed
+        uses: actions/cache@v4
+        with:
+          path: vcpkg_installed
+          key: vcpkg-macos-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            vcpkg-macos-
+
+      - name: Bootstrap vcpkg and install deps
+        run: |
+          git clone https://github.com/microsoft/vcpkg "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout 2b65c20fc66eda893aa15a15a453c3cf09500b19
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          "$VCPKG_ROOT/vcpkg" install --triplet arm64-osx
+          "$VCPKG_ROOT/vcpkg" install --triplet x64-osx
+
+      - name: Build libvterm
+        run: |
+          git clone https://github.com/neovim/libvterm third_party/libvterm
+          git -C third_party/libvterm checkout 934bc2fbf21800ac3458a499df8820ca5fb45fd3
+          bash tools/build_libvterm_macos.sh third_party/libvterm
+
+      - name: Build both slices
+        run: |
+          cmake -B build_arm -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64
+          cmake -B build_x86 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64
+          cmake --build build_arm
+          cmake --build build_x86
+
+      - name: Package universal dmg
+        env:
+          OTERM_BIN_ARM64: build_arm/bin/OceanTerm
+          OTERM_BIN_X86: build_x86/bin/OceanTerm
+          OTERM_SIGN_IDENTITY: "-"
+          OTERM_NOTARIZE: "0"
+        run: zsh package_macos_universal.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oceanterm-macos-universal
+          path: build_universal/OceanTerm-macos-universal-*.dmg
+
   # --------------------------------------------------------------- Release --
   github-release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux-universal, windows-build]
+    needs: [linux-universal, windows-build, macos-universal]
     runs-on: ubuntu-latest
     permissions:
       contents: write

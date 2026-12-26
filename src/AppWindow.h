@@ -50,6 +50,10 @@ private:
     TerminalPanel* m_pendingDeviceShowPanel;
     void OnDeviceShowTimer(wxTimerEvent& event);
 
+    // Remote changes only surface during a sync cycle; an idle member would
+    // never see what others pushed without this poll.
+    wxTimer m_syncTimer;
+
     // Appearance tracking: wxEVT_SYS_COLOUR_CHANGED is not reliably delivered
     // on wxMSW for dark-mode toggles, so the system state is also polled.
     wxTimer m_appearanceTimer;

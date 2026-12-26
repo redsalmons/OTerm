@@ -465,6 +465,14 @@ AppWindow::AppWindow(const wxString& title, const wxPoint& pos, const wxSize& si
     }, m_appearanceTimer.GetId());
     m_appearanceTimer.Start(2000);
 
+    m_syncTimer.SetOwner(this);
+    Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+        auto& st = SyncState::Instance();
+        if (st.Joined() && st.Enabled())
+            SyncEngine::Instance().RequestSync();
+    }, m_syncTimer.GetId());
+    m_syncTimer.Start(10 * 60 * 1000);
+
     m_titleBar = new CustomTitleBar(this, m_notebook, this);
 
     wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
