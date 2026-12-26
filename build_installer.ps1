@@ -83,8 +83,16 @@ if (-not $env:HTTP_PROXY -or -not $env:HTTPS_PROXY) {
         Write-Host "Proxy: $env:HTTPS_PROXY" -ForegroundColor Cyan
     }
 }
-if ($env:HTTPS_PROXY -notmatch '^https?://') { $env:HTTPS_PROXY = "http://$($env:HTTPS_PROXY)" }
-if ($env:HTTP_PROXY  -notmatch '^https?://') { $env:HTTP_PROXY  = "http://$($env:HTTP_PROXY)" }
+if ($env:HTTPS_PROXY) {
+    if ($env:HTTPS_PROXY -notmatch '^https?://') { $env:HTTPS_PROXY = "http://$($env:HTTPS_PROXY)" }
+} else {
+    Remove-Item Env:\HTTPS_PROXY -ErrorAction SilentlyContinue
+}
+if ($env:HTTP_PROXY) {
+    if ($env:HTTP_PROXY -notmatch '^https?://') { $env:HTTP_PROXY = "http://$($env:HTTP_PROXY)" }
+} else {
+    Remove-Item Env:\HTTP_PROXY -ErrorAction SilentlyContinue
+}
 
 # Locate the VS instance. This machine's VS is a copied install at a nonstandard path,
 # which CMake cannot auto-detect; pass -DCMAKE_GENERATOR_INSTANCE explicitly.
