@@ -32,7 +32,7 @@ $ArchMap = @{
 # Dependencies (mirrors vcpkg.json). Installed in classic mode to avoid the
 # git-registry baseline fetch, which fails through this machine's proxy.
 $VcpkgExe = Join-Path $VcpkgRoot 'vcpkg.exe'
-$VcpkgDeps = @('nlohmann-json', 'libuv', 'libssh2', 'openssl', 'wxwidgets')
+$VcpkgDeps = @('nlohmann-json', 'libuv', 'libssh2', 'openssl', 'curl[ssl]', 'wxwidgets')
 
 # Locate makensis
 $Makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
@@ -58,8 +58,16 @@ $env:TMP = "$VcpkgCache\temp"; $env:TEMP = "$VcpkgCache\temp"
 # Use system tools instead; vcpkg's previously downloaded toolset (7zip, ninja)
 # is exposed on PATH so 'system' resolution finds them.
 $env:VCPKG_FORCE_SYSTEM_BINARIES = '1'
-Get-ChildItem "$VcpkgRoot\downloads\tools" -Directory -ErrorAction SilentlyContinue |
+Get-ChildItem "$VcpkgRoot\downloads\tools", "K:\DevinData\vcpkg-cache\downloads\tools" -Directory -ErrorAction SilentlyContinue |
     ForEach-Object { $env:PATH = "$($_.FullName);$env:PATH" }
+if (-not (Get-Command 7z, 7za -ErrorAction SilentlyContinue)) {
+    try {
+        $found7z = (& $VcpkgExe fetch 7zip 2>$null) | Select-Object -Last 1
+        if ($found7z -and (Test-Path $found7z)) {
+            $env:PATH = "$(Split-Path $found7z -Parent);$env:PATH"
+        }
+    } catch {}
+}
 
 # Proxy: vcpkg/curl need the http:// scheme prefix or SSL fails (curl 35).
 # Detect the Windows IE proxy when *_PROXY env vars are unset.
