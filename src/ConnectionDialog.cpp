@@ -29,11 +29,19 @@ ConnectionDialog::ConnectionDialog(wxWindow* parent, const wxString& title, bool
                                     wxDefaultSize, wxSP_LIVE_UPDATE | wxSP_THIN_SASH);
     m_splitter->SetMinimumPaneSize(static_cast<int>(170 * dpiScale));
     m_splitter->SetSashGravity(0.0);
-    // The right pane must always fit the whole button row — clamp the sash.
-    m_splitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING, [this](wxSplitterEvent& e) {
-        const int minRight = static_cast<int>(390 * GlobalConfig::GetDPIScaleFactor());
+    // The right pane must always fit the whole button row — clamp the sash
+    // both while dragging and when the window itself is resized.
+    const int minRight = static_cast<int>(390 * dpiScale);
+    m_splitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING, [this, minRight](wxSplitterEvent& e) {
         const int limit = m_splitter->GetClientSize().GetWidth() - minRight;
         if (e.GetSashPosition() > limit) e.SetSashPosition(limit);
+    });
+    m_splitter->Bind(wxEVT_SIZE, [this, minRight](wxSizeEvent& e) {
+        e.Skip();
+        const int limit = m_splitter->GetClientSize().GetWidth() - minRight;
+        if (m_splitter->GetSashPosition() > limit) {
+            m_splitter->CallAfter([this, limit] { m_splitter->SetSashPosition(limit); });
+        }
     });
 
     // ---- left pane: search + device tree ----
