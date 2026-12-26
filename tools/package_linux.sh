@@ -67,8 +67,11 @@ build_deb() {
     rm -rf "$SHLIB" && mkdir -p "$SHLIB/debian"
     printf 'Source: %s\nPackage: %s\nArchitecture: %s\nMaintainer: bo yang <yangbo_889@163.com>\nDescription: x\n' \
         "$PKG" "$PKG" "$DEBARCH" > "$SHLIB/debian/control"
+    # --ignore-missing-info: the static build can NEEDED a vcpkg-built .so
+    # (dbus builds shared-only) which maps to no dpkg package — declared
+    # explicitly below instead.
     local RAW
-    RAW="$(cd "$SHLIB" && dpkg-shlibdeps -O "$ROOT/build/bin/OceanTerm" | sed 's/^shlibs:Depends=//')"
+    RAW="$(cd "$SHLIB" && dpkg-shlibdeps -O --ignore-missing-info "$ROOT/build/bin/OceanTerm" | sed 's/^shlibs:Depends=//')"
     rm -rf "$SHLIB"
 
     # Universal packages must also install where Ubuntu 24.04+ renamed
@@ -86,6 +89,11 @@ build_deb() {
     done
     unset IFS
     DEPS="${DEPS%, }"
+
+    # dpkg-shlibdeps skips libs it cannot map — declare them explicitly.
+    if objdump -p "build/bin/OceanTerm" | grep -q 'NEEDED.*libdbus-1'; then
+        DEPS="libdbus-1-3 | libdbus-1-3t64, $DEPS"
+    fi
 
     local INSTALLED_SIZE
     INSTALLED_SIZE="$(du -sk "$ST" | cut -f1)"
