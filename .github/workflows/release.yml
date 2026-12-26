@@ -44,7 +44,7 @@ jobs:
       - name: Install vcpkg dependencies
         # x64-osx on an arm64 host cross-compiles via the overlay triplet's
         # VCPKG_OSX_ARCHITECTURES; host tools stay on arm64-osx.
-        run: "$VCPKG_ROOT/vcpkg" install --triplet ${{ matrix.triplet }} --host-triplet arm64-osx
+        run: $VCPKG_ROOT/vcpkg install --triplet ${{ matrix.triplet }} --host-triplet arm64-osx
 
       - name: Build libvterm into vcpkg_installed
         run: |
