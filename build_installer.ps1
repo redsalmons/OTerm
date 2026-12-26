@@ -195,37 +195,31 @@ try {
             if (-not (Test-Path "$stagingDir\locales")) {
                 Copy-Item 'locales' "$stagingDir\locales" -Recurse -Force
             }
+        }
 
-            # Copy MSVC runtime (CRT) DLLs so users don't need VC++ Redistributable installed
-            $crtDir = $null
-            if ($VsInstance) {
-                $crtPattern = Join-Path $VsInstance "VC\Redist\MSVC\*\$platform\Microsoft.VC*.CRT"
-                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-            }
-            if (-not $crtDir -and $env:VCToolsRedistDir) {
-                $crtPattern = Join-Path $env:VCToolsRedistDir "$platform\Microsoft.VC*.CRT"
-                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-            }
-            if ($crtDir -and (Test-Path $crtDir.FullName)) {
-                Write-Host "Copying MSVC CRT runtime DLLs from $($crtDir.FullName)..." -ForegroundColor Cyan
-                Copy-Item (Join-Path $crtDir.FullName "*.dll") $stagingDir -Force
-            } else {
-                Write-Warning "Could not find MSVC CRT runtime directory for $platform"
-            }
+        # 4b) Ensure MSVC runtime (CRT) DLLs are in staging directory for all builds
+        $redistArch = if ($a -eq 'x86') { 'x86' } else { $a }
+        $crtDir = $null
+        if ($VsInstance) {
+            $crtPattern = Join-Path $VsInstance "VC\Redist\MSVC\*\$redistArch\Microsoft.VC*.CRT"
+            $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+        }
+        if (-not $crtDir -and $env:VCToolsRedistDir) {
+            $crtPattern = Join-Path $env:VCToolsRedistDir "$redistArch\Microsoft.VC*.CRT"
+            $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+        }
+        if ($crtDir -and (Test-Path $crtDir.FullName) -and (Test-Path $stagingDir)) {
+            Write-Host "Copying MSVC CRT runtime DLLs ($redistArch) from $($crtDir.FullName)..." -ForegroundColor Cyan
+            Copy-Item (Join-Path $crtDir.FullName "*.dll") $stagingDir -Force
         } else {
-            # Ensure MSVC runtime DLLs are present in staging dir even when repackaging with -SkipBuild
-            $crtDir = $null
-            if ($VsInstance) {
-                $crtPattern = Join-Path $VsInstance "VC\Redist\MSVC\*\$platform\Microsoft.VC*.CRT"
-                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-            }
-            if (-not $crtDir -and $env:VCToolsRedistDir) {
-                $crtPattern = Join-Path $env:VCToolsRedistDir "$platform\Microsoft.VC*.CRT"
-                $crtDir = Get-ChildItem -Path $crtPattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-            }
-            if ($crtDir -and (Test-Path $crtDir.FullName) -and (Test-Path $stagingDir)) {
-                Write-Host "Copying MSVC CRT runtime DLLs from $($crtDir.FullName)..." -ForegroundColor Cyan
-                Copy-Item (Join-Path $crtDir.FullName "*.dll") $stagingDir -Force
+            Write-Warning "Could not find MSVC CRT runtime directory for $redistArch"
+        }
+
+        # Verify critical MSVC CRT DLLs exist in staging directory
+        $requiredDlls = @('msvcp140.dll', 'vcruntime140.dll')
+        foreach ($dll in $requiredDlls) {
+            if (-not (Test-Path "$stagingDir\$dll")) {
+                throw "CRITICAL ERROR: Required runtime DLL '$dll' is missing from $stagingDir ($a)"
             }
         }
 
