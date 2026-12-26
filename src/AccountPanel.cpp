@@ -453,7 +453,7 @@ class AccountPanel final : public wxPanel {
             bullets->Add(t, 0, wxTOP | wxALIGN_LEFT, top);
         };
         auto title = new wxStaticText(this, wxID_ANY,
-            tr("OTerm Pro · one-time purchase · bound to your account"),
+            tr("OceanTerm Pro · one-time purchase · bound to your account"),
             wxDefaultPosition, wxSize(600, -1), wxALIGN_CENTER_HORIZONTAL);
         title->SetFont(title->GetFont().Scaled(1.1).Bold());
         title->Wrap(600);
@@ -462,7 +462,7 @@ class AccountPanel final : public wxPanel {
         line("• Perpetual license — one-time purchase, lifetime use.", 6);
         line("• End-to-end encrypted (E2EE) cloud sync.");
         line("• Cross-platform: macOS, Windows, Linux — one license, all devices.");
-        line("• Federated sign-in via GitHub or Apple — credentials never touch OTerm.", 4);
+        line("• Federated sign-in via GitHub or Apple — credentials never touch OceanTerm.", 4);
         line("• Account-bound license — activates on sign-in; not transferable.");
         line("• Refund = license revocation; Free tier stays functional.");
         line("• Future Pro updates included free for license holders.");

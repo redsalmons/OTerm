@@ -140,7 +140,7 @@ msgid "basicConfig"
 msgstr "一般"
 
 msgid "oceanTerm"
-msgstr "OTerm"
+msgstr "OceanTerm"
 
 msgid "home"
 msgstr "首頁"
@@ -398,7 +398,7 @@ msgid "syncProRequired"
 msgstr "雲端同步是 Pro 功能，請在「帳戶」頁升級解鎖。"
 
 msgid "upgradeToPro"
-msgstr "升級到 Pro"
+msgstr "升級專業版"
 
 msgid "syncLeave"
 msgstr "退出空間"
@@ -440,10 +440,10 @@ msgid "licenseRemove"
 msgstr "移除"
 
 msgid "licenseStatusFree"
-msgstr "OTerm 免費版"
+msgstr "OceanTerm 免費版"
 
 msgid "licenseStatusPro"
-msgstr "OTerm Pro · 授權 %s"
+msgstr "OceanTerm Pro · 授權 %s"
 
 msgid "licenseActivated"
 msgstr "已啟用"

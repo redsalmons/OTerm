@@ -153,7 +153,7 @@ msgstr "Basic Configuration"
 
 # CustomTitleBar
 msgid "oceanTerm"
-msgstr "OTerm"
+msgstr "OceanTerm"
 
 msgid "home"
 msgstr "Home"
@@ -417,7 +417,7 @@ msgid "syncProRequired"
 msgstr "Cloud sync is a Pro feature. Upgrade in the Account tab."
 
 msgid "upgradeToPro"
-msgstr "Upgrade to Pro"
+msgstr "Upgrade Pro"
 
 msgid "syncLeave"
 msgstr "Leave space"
@@ -459,10 +459,10 @@ msgid "licenseRemove"
 msgstr "Remove"
 
 msgid "licenseStatusFree"
-msgstr "OTerm Free"
+msgstr "OceanTerm Free"
 
 msgid "licenseStatusPro"
-msgstr "OTerm Pro · license %s"
+msgstr "OceanTerm Pro · license %s"
 
 msgid "licenseActivated"
 msgstr "activated"

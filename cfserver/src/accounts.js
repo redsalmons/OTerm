@@ -124,7 +124,7 @@ async function microsoftVerify(env, token) {
 }
 
 async function githubVerify(token) {
-  const headers = { Authorization: `Bearer ${token}`, "User-Agent": "OTerm",
+  const headers = { Authorization: `Bearer ${token}`, "User-Agent": "OceanTerm",
     Accept: "application/vnd.github+json" };
   const get = path => fetch(`https://api.github.com/user${path}`, { headers, redirect: "manual" })
     .then(r => r.ok ? r.json() : null).catch(() => null);
@@ -310,11 +310,11 @@ const githubWebReady = env => !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRE
  *  browser back into the app (LaunchServices on macOS, the registered
  *  protocol handler elsewhere); the link is the manual fallback. */
 const donePage = (msg, ok = false) => new Response(
-  `<!doctype html><meta charset="utf-8"><title>OTerm</title>
+  `<!doctype html><meta charset="utf-8"><title>OceanTerm</title>
    ${ok ? '<meta http-equiv="refresh" content="1;url=oterm://oauth/done">' : ""}
    <body style="font-family:system-ui;text-align:center;margin-top:20vh"><h1>${msg}</h1>
-   <p>${ok ? '<a href="oterm://oauth/done">Return to OTerm / 返回 OTerm</a><br>' : ""}
-   You can close this page and return to OTerm.<br>可以关闭本页，回到 OTerm 客户端。</p>`,
+   <p>${ok ? '<a href="oterm://oauth/done">Return to OceanTerm / 返回 OceanTerm</a><br>' : ""}
+   You can close this page and return to OceanTerm.<br>可以关闭本页，回到 OceanTerm 客户端。</p>`,
   { headers: { "Content-Type": "text/html; charset=utf-8" } });
 
 /** POST /api/v1/auth/github/start → {url, state} */

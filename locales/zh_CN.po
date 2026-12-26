@@ -183,7 +183,7 @@ msgstr "基础配置"
 
 # CustomTitleBar
 msgid "oceanTerm"
-msgstr "OTerm"
+msgstr "OceanTerm"
 
 msgid "home"
 msgstr "首页"
@@ -417,7 +417,7 @@ msgid "syncProRequired"
 msgstr "云同步是 Pro 功能，请在“账户”页升级解锁。"
 
 msgid "upgradeToPro"
-msgstr "升级到 Pro"
+msgstr "升级专业版"
 
 msgid "Upgrade to Pro"
 msgstr "升级到 Pro"
@@ -458,8 +458,8 @@ msgstr "商品暂时不可用。"
 msgid "Purchase failed. Please retry."
 msgstr "购买失败，请重试。"
 
-msgid "This purchase belongs to another OTerm account."
-msgstr "此购买已绑定其他 OTerm 账号，请切换账号。"
+msgid "This purchase belongs to another OceanTerm account."
+msgstr "此购买已绑定其他 OceanTerm 账号，请切换账号。"
 
 msgid "Purchase not verified. Try Restore Purchases."
 msgstr "暂时无法验证购买，请稍后点击“恢复购买”。"
@@ -576,10 +576,10 @@ msgid "licenseRemove"
 msgstr "移除"
 
 msgid "licenseStatusFree"
-msgstr "OTerm 免费版"
+msgstr "OceanTerm 免费版"
 
 msgid "licenseStatusPro"
-msgstr "OTerm Pro · 许可 %s"
+msgstr "OceanTerm Pro · 许可 %s"
 
 msgid "licenseActivated"
 msgstr "已激活"
@@ -599,8 +599,8 @@ msgstr "对方将加入你的同步空间，可看到你同步的设备与配置
 msgid "Account"
 msgstr "账号"
 
-msgid "OTerm Pro · one-time purchase · bound to your account"
-msgstr "OTerm Pro · 一次性买断 · 绑定账号"
+msgid "OceanTerm Pro · one-time purchase · bound to your account"
+msgstr "OceanTerm Pro · 一次性买断 · 绑定账号"
 
 msgid "• Perpetual license — one-time purchase, lifetime use."
 msgstr "• 永久授权：一次买断，终身使用。"
@@ -611,8 +611,8 @@ msgstr "• 端到端加密（E2EE）云同步。"
 msgid "• Cross-platform: macOS, Windows, Linux — one license, all devices."
 msgstr "• 跨平台：macOS、Windows、Linux —— 一份授权，全设备适用。"
 
-msgid "• Federated sign-in via GitHub or Apple — credentials never touch OTerm."
-msgstr "• 联合身份认证（GitHub / Apple），凭据不经过 OTerm。"
+msgid "• Federated sign-in via GitHub or Apple — credentials never touch OceanTerm."
+msgstr "• 联合身份认证（GitHub / Apple），凭据不经过 OceanTerm。"
 
 msgid "• Account-bound license — activates on sign-in; not transferable."
 msgstr "• 账号绑定授权：登录即激活，不可转让。"
@@ -620,8 +620,8 @@ msgstr "• 账号绑定授权：登录即激活，不可转让。"
 msgid "• Refund = license revocation; Free tier stays functional."
 msgstr "• 退款即吊销授权，Free 版可继续使用。"
 
-msgid "OTerm Pro is active on this account."
-msgstr "此账号已激活 OTerm Pro。"
+msgid "OceanTerm Pro is active on this account."
+msgstr "此账号已激活 OceanTerm Pro。"
 
 msgid "Sign in with GitHub"
 msgstr "使用 GitHub 登录"

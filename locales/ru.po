@@ -140,7 +140,7 @@ msgid "basicConfig"
 msgstr "Основные"
 
 msgid "oceanTerm"
-msgstr "OTerm"
+msgstr "OceanTerm"
 
 msgid "home"
 msgstr "Главная"
@@ -440,10 +440,10 @@ msgid "licenseRemove"
 msgstr "Remove"
 
 msgid "licenseStatusFree"
-msgstr "OTerm Free"
+msgstr "OceanTerm Free"
 
 msgid "licenseStatusPro"
-msgstr "OTerm Pro · license %s"
+msgstr "OceanTerm Pro · license %s"
 
 msgid "licenseActivated"
 msgstr "activated"

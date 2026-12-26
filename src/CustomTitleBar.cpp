@@ -68,7 +68,7 @@ void CustomTitleBar::CreateControls() {
     g_object_unref(css);
 #endif
 
-    m_titleText = new wxStaticText(this, wxID_ANY, TranslationHelper::Tr("oceanTerm"));
+    m_titleText = new wxStaticText(this, wxID_ANY, wxString("OceanTerm"));
     wxFont titleFont = m_titleText->GetFont();
     titleFont.SetWeight(wxFONTWEIGHT_BOLD);
     titleFont.SetStyle(wxFONTSTYLE_ITALIC);
@@ -497,9 +497,7 @@ void CustomTitleBar::OnDrawerClicked(wxCommandEvent& event) {
     wxMenu menu;
     menu.Append(ID_SETTINGS, TranslationHelper::Tr("settings"));
     menu.Append(ID_NEW_TERMINAL, TranslationHelper::Tr("deviceList"));
-    menu.Append(ID_UPGRADE, License::Instance().Pro()
-                ? wxString("OceanTerm Pro")
-                : TranslationHelper::Tr("upgradeToPro"));
+    menu.Append(ID_UPGRADE, TranslationHelper::Tr("upgradeToPro"));
     menu.Append(ID_HELP, TranslationHelper::Tr("help"));
 
     // Hidden (overflow) tabs as flat entries — no submenu

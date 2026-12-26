@@ -43,7 +43,7 @@ void RegisterScheme() {
     HKEY key;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\oterm", 0, nullptr, 0,
                         KEY_WRITE, nullptr, &key, nullptr) == ERROR_SUCCESS) {
-        const wchar_t* desc = L"URL:OTerm Protocol";
+        const wchar_t* desc = L"URL:OceanTerm Protocol";
         RegSetValueExW(key, nullptr, 0, REG_SZ,
                        reinterpret_cast<const BYTE*>(desc), (lstrlenW(desc) + 1) * 2);
         RegSetValueExW(key, L"URL Protocol", 0, REG_SZ,

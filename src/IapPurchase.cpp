@@ -50,7 +50,7 @@ class Manager final : public wxTimer {
     void Trace(const char* stage, int code = 0) const {
         const char* mode = action == Action::Buy ? "buy" :
                            action == Action::Restore ? "restore" : "recover";
-        os_log(OS_LOG_DEFAULT, "OTerm IAP %{public}s %{public}s code=%{public}d",
+        os_log(OS_LOG_DEFAULT, "OceanTerm IAP %{public}s %{public}s code=%{public}d",
                mode, stage, code);
     }
 
@@ -88,7 +88,7 @@ class Manager final : public wxTimer {
         case IapResult::NoProduct: return End("Product unavailable.");
         case IapResult::WrongAccount:
             if (action == Action::Recover) return End("Account mismatch");
-            return End("This purchase belongs to another OTerm account.");
+            return End("This purchase belongs to another OceanTerm account.");
         case IapResult::NotFound: {
             const bool hadSandbox = !License::Instance().SandboxTicket().empty();
             transaction = 0;
@@ -106,7 +106,7 @@ class Manager final : public wxTimer {
 
     void Delivered() {
         const auto id = std::exchange(transaction, 0);
-        End("OTerm Pro is active on this account.", true);
+        End("OceanTerm Pro is active on this account.", true);
         oterm_iap_finish(id);
     }
 
@@ -127,7 +127,7 @@ class Manager final : public wxTimer {
             const auto error = data.is_object() ? data.value("error", "") : "";
             if (error == "account_mismatch" || error == "transaction_bound") {
                 accountToken.clear();
-                return End("This purchase belongs to another OTerm account.");
+                return End("This purchase belongs to another OceanTerm account.");
             }
             if (response.status == 401) {
                 accountToken.clear();

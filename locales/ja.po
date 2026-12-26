@@ -140,7 +140,7 @@ msgid "basicConfig"
 msgstr "一般"
 
 msgid "oceanTerm"
-msgstr "OTerm"
+msgstr "OceanTerm"
 
 msgid "home"
 msgstr "ホーム"
@@ -398,7 +398,7 @@ msgid "syncProRequired"
 msgstr "クラウド同期は Pro 機能です。「アカウント」タブでアップグレードしてください。"
 
 msgid "upgradeToPro"
-msgstr "Pro にアップグレード"
+msgstr "Pro 版にアップグレード"
 
 msgid "syncLeave"
 msgstr "Leave space"
@@ -440,10 +440,10 @@ msgid "licenseRemove"
 msgstr "Remove"
 
 msgid "licenseStatusFree"
-msgstr "OTerm Free"
+msgstr "OceanTerm Free"
 
 msgid "licenseStatusPro"
-msgstr "OTerm Pro · license %s"
+msgstr "OceanTerm Pro · license %s"
 
 msgid "licenseActivated"
 msgstr "activated"
