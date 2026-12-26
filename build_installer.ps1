@@ -137,7 +137,7 @@ try {
             # 2) Dependencies: vcpkg classic install (reads local K:\vcpkg\ports, no
             #    registry fetch). No-op when the triplet already has everything.
             Write-Host "--- vcpkg install ($triplet) ---" -ForegroundColor Yellow
-            & $VcpkgExe install @VcpkgDeps --triplet $triplet --classic --clean-after-build
+            & $VcpkgExe install @VcpkgDeps --triplet $triplet --classic --clean-after-build --recurse
             if ($LASTEXITCODE) { throw "vcpkg install failed ($a)" }
 
             # 3) OceanTerm configure/build (manifest mode off -> uses K:\vcpkg\installed)
