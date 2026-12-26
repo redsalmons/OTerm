@@ -162,8 +162,8 @@ UpgradeView::UpgradeView(wxWindow* parent) : wxPanel(parent) {
     note->SetFont(GetFont().Scaled(.92));
     footer->Add(note, 0, wxALIGN_CENTER_VERTICAL);
     footer->AddStretchSpacer();
-    auto site = new wxHyperlinkCtrl(this, wxID_ANY, "oterm-home.freedomsalmon.com",
-                                    "https://oterm-home.freedomsalmon.com/");
+    auto site = new wxHyperlinkCtrl(this, wxID_ANY, "freedomsalmon.com",
+                                    "https://www.freedomsalmon.com/");
     site->SetNormalColour(dark() ? "#72C7FF" : "#1262AE");
     footer->Add(site, 0, wxALIGN_CENTER_VERTICAL);
     auto privacy = new wxHyperlinkCtrl(this, wxID_ANY, tr("Privacy policy"),
