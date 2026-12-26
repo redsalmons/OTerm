@@ -8,136 +8,9 @@ on:
     tags: ["v*"]
 
 env:
-  # Pinned for reproducibility — keep in sync with:
-  #   vcpkg-configuration.json (registry baseline) and third_party/libvterm (local clone)
-  VCPKG_REF: 2b65c20fc66eda893aa15a15a453c3cf09500b19
-  LIBVTERM_REF: 934bc2fbf21800ac3458a499df8820ca5fb45fd3
   VCPKG_DISABLE_METRICS: "1"
-  VCPKG_ROOT: /tmp/oterm-vcpkg
 
 jobs:
-  # ---------------------------------------------------------------- macOS --
-  macos-build:
-    name: macOS ${{ matrix.arch }}
-    runs-on: macos-15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: x86_64, triplet: x64-osx, bindir: build_x86 }
-          - { arch: arm64, triplet: arm64-osx, bindir: build_mac }
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Cache vcpkg deps (${{ matrix.triplet }})
-        uses: actions/cache@v4
-        with:
-          path: vcpkg_installed
-          key: vcpkg-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
-
-      - name: Bootstrap vcpkg
-        run: |
-          git clone https://github.com/microsoft/vcpkg "$VCPKG_ROOT"
-          git -C "$VCPKG_ROOT" checkout "$VCPKG_REF"
-          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
-
-      - name: Install vcpkg dependencies
-        # x64-osx on an arm64 host cross-compiles via the overlay triplet's
-        # VCPKG_OSX_ARCHITECTURES; host tools stay on arm64-osx.
-        run: $VCPKG_ROOT/vcpkg install --triplet ${{ matrix.triplet }} --host-triplet arm64-osx
-
-      - name: Build libvterm into vcpkg_installed
-        run: |
-          git clone https://github.com/neovim/libvterm third_party/libvterm
-          git -C third_party/libvterm checkout "$LIBVTERM_REF"
-          bash tools/build_libvterm_macos.sh third_party/libvterm
-
-      - name: Configure
-        run: |
-          cmake -B ${{ matrix.bindir }} -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-
-      - name: Build
-        run: cmake --build ${{ matrix.bindir }}
-
-      - name: Check architecture
-        run: file ${{ matrix.bindir }}/bin/OceanTerm
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: oceanterm-bin-macos-${{ matrix.arch }}
-          path: ${{ matrix.bindir }}/bin/OceanTerm
-
-  macos-dmg:
-    name: macOS universal DMG
-    needs: macos-build
-    runs-on: macos-15
-    env:
-      # When the secrets below are absent the DMG falls back to ad-hoc
-      # signing and no notarization, so the workflow still produces a
-      # runnable (Gatekeeper-prompting) artifact.
-      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-      MACOS_CERTIFICATE_P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_P12_PASSWORD }}
-      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-      NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
-      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-    steps:
-      - uses: actions/checkout@v6
-
-      # The script's default binary locations.
-      - uses: actions/download-artifact@v4
-        with: { name: oceanterm-bin-macos-arm64, path: build_mac/bin }
-      - uses: actions/download-artifact@v4
-        with: { name: oceanterm-bin-macos-x86_64, path: build_x86/bin }
-
-      - name: Build libvterm into vcpkg_installed
-        # The binary's only dylib dep is @rpath/libvterm.dylib; everything
-        # else is statically linked, so rebuilding libvterm alone gives the
-        # packager every file collect_deps() needs.
-        run: |
-          chmod +x build_mac/bin/OceanTerm build_x86/bin/OceanTerm
-          git clone https://github.com/neovim/libvterm third_party/libvterm
-          git -C third_party/libvterm checkout "$LIBVTERM_REF"
-          bash tools/build_libvterm_macos.sh third_party/libvterm
-
-      - name: Import signing certificate
-        if: env.MACOS_CERTIFICATE_P12 != ''
-        run: |
-          CERT_PATH="$RUNNER_TEMP/devid.p12"
-          echo "$MACOS_CERTIFICATE_P12" | base64 -d > "$CERT_PATH"
-          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
-          security create-keychain -p ci-pass "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p ci-pass "$KEYCHAIN"
-          security import "$CERT_PATH" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci-pass "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          echo "SIGN_IDENTITY=${MACOS_SIGN_IDENTITY:-Developer ID Application: bo yang (327627V6NR)}" >> "$GITHUB_ENV"
-
-      - name: Store notarization key
-        if: env.NOTARY_KEY_P8 != ''
-        run: |
-          echo "$NOTARY_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-          echo "OTERM_NOTARY_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
-          echo "OTERM_NOTARY_KEY_ID=$NOTARY_KEY_ID" >> "$GITHUB_ENV"
-          echo "OTERM_NOTARY_ISSUER_ID=$NOTARY_ISSUER_ID" >> "$GITHUB_ENV"
-
-      - name: Package DMG
-        run: |
-          if [ -n "${SIGN_IDENTITY:-}" ]; then
-            OTERM_SIGN_IDENTITY="$SIGN_IDENTITY" OTERM_NOTARIZE=1 ./package_macos_universal.sh
-          else
-            OTERM_SIGN_IDENTITY=- OTERM_NOTARIZE=0 ./package_macos_universal.sh
-          fi
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: oceanterm-dmg
-          path: build_universal/OceanTerm-macos-universal-*.dmg
-
   # ---------------------------------------------------------------- Linux --
   linux-ubuntu:
     name: Ubuntu ${{ matrix.arch }}
@@ -281,7 +154,7 @@ jobs:
   github-release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [macos-dmg, linux-ubuntu, linux-distro, windows-build]
+    needs: [linux-ubuntu, linux-distro, windows-build]
     runs-on: ubuntu-latest
     permissions:
       contents: write

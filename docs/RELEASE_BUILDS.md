@@ -1,9 +1,11 @@
 # Release Builds
 
 Cross-platform release artifacts are built by `.github/workflows/release.yml`
-on GitHub Actions. Trigger manually via **Actions → Release Builds → Run
-workflow**, or push a `v*` tag to also create a GitHub Release with all
-artifacts attached.
+on GitHub Actions — **except the macOS DMG, which is built locally** (the
+signing certificate and notarytool credentials live in the local keychain,
+not in CI secrets). Trigger CI manually via **Actions → Release Builds → Run
+workflow**, or push a `v*` tag to also create a GitHub Release with all CI
+artifacts attached; upload the DMG to that release after building it locally.
 
 The version string comes from `VERSION` in the repo root — bump it there, the
 packages and the App Store build all follow.
@@ -12,7 +14,7 @@ packages and the App Store build all follow.
 
 | Artifact | Runner / environment | Toolchain | Status |
 |---|---|---|---|
-| `OceanTerm-macos-universal-<ver>.dmg` | `macos-15` × 2 jobs (arm64 + x86_64 slices) → merge job | vcpkg (overlay triplets, minos 11.0) + `package_macos_universal.sh` | active |
+| `OceanTerm-macos-universal-<ver>.dmg` | **local Mac** | vcpkg (overlay triplets, minos 11.0 deps / 12.0 app) + `package_macos_universal.sh` | local |
 | `OceanTerm-linux-ubuntu-x86_64-<ver>.tar.gz` | `ubuntu-latest` | apt deps + CMake/Ninja | active |
 | `OceanTerm-linux-ubuntu-arm64-<ver>.tar.gz` | `ubuntu-24.04-arm` | same | active |
 | `OceanTerm-linux-fedora-x86_64-<ver>.tar.gz` | `fedora:latest` container on `ubuntu-latest` | dnf deps + CMake/Ninja | active |
@@ -25,45 +27,35 @@ packages and the App Store build all follow.
 
 ## Signing
 
-The DMG is **Developer ID signed + notarized automatically when the repo
-secrets are present**; without them it falls back to ad-hoc signing +
-`OTERM_NOTARIZE=0` (Gatekeeper warns on first open; users right-click → Open
-or `xattr -rc`).
+- **macOS DMG: signed + notarized locally.** The default run of
+  `package_macos_universal.sh` signs with `Developer ID Application` and
+  notarizes via the `oceanterm` notarytool keychain profile — both already
+  exist on the build Mac, no secrets to upload anywhere. For an unsigned
+  build pass `OTERM_SIGN_IDENTITY=- OTERM_NOTARIZE=0`. Notarization can also
+  use env credentials instead of the keychain profile:
+  `OTERM_NOTARY_KEY_PATH` + `OTERM_NOTARY_KEY_ID` + `OTERM_NOTARY_ISSUER_ID`
+  (ASC API key) or `OTERM_NOTARY_APPLE_ID` + `OTERM_NOTARY_PASSWORD` +
+  `OTERM_NOTARY_TEAM_ID`.
+- Windows exe: SmartScreen warning until a code-signing cert is added.
+- Linux tarballs: no signing needed.
 
-Required secrets (Settings → Secrets and variables → Actions):
+## macOS pipeline notes (local build)
 
-| Secret | Content |
-|---|---|
-| `MACOS_CERTIFICATE_P12` | `base64` of the exported **Developer ID Application** `.p12` |
-| `MACOS_CERTIFICATE_P12_PASSWORD` | the `.p12` export password |
-| `MACOS_SIGN_IDENTITY` | optional; defaults to `Developer ID Application: bo yang (327627V6NR)` |
-| `NOTARY_KEY_P8` | App Store Connect API key contents (the `.p8` file) |
-| `NOTARY_KEY_ID` | the API key's Key ID |
-| `NOTARY_ISSUER_ID` | the ASC issuer ID |
-
-Windows exe: SmartScreen warning until a code-signing cert is added.
-Linux tarballs: no signing needed.
-
-## macOS pipeline notes
-
-- Both slices build on `macos-15` (Apple Silicon). The `x86_64` slice is a
-  **cross-build**: clang produces x86_64 objects with `-arch x86_64`, and the
-  `x64-osx` overlay triplet sets `VCPKG_OSX_ARCHITECTURES=x86_64` so vcpkg
-  ports cross-compile the same way. If a vcpkg port ever refuses to cross,
-  the alternative is an Intel runner — `macos-13` is retired, so that means a
-  paid `macos-*-intel` larger runner or a self-hosted Intel Mac.
+- Build each slice with the matching overlay triplet — on Apple Silicon the
+  `x86_64` slice **cross-compiles**: clang produces x86_64 objects with
+  `-arch x86_64`, and the `x64-osx` overlay triplet sets
+  `VCPKG_OSX_ARCHITECTURES=x86_64` so vcpkg ports follow. The app's own
+  deployment target is **12.0** (StoreKit 2); only the dependency floor is
+  11.0.
 - `libvterm` is **not a vcpkg port** (and Homebrew bottles require macOS 26,
-  breaking the macOS 11 floor), so CI clones `neovim/libvterm` at a pinned
-  commit and runs `tools/build_libvterm_macos.sh`, which installs
-  headers + `libvterm.dylib` + `vterm.pc` into `vcpkg_installed/<triplet>`.
-- `build_libvterm_macos.sh` builds **both** arches every run, so the DMG merge job can
-  regenerate the libvterm dylibs itself instead of restoring a multi-hundred-MB
-  vcpkg cache — the binary's only dynamic dependency is
-  `@rpath/libvterm.dylib` (everything else is static per the overlay triplets).
-- The merge job runs `package_macos_universal.sh` with
-  `OTERM_SIGN_IDENTITY=- OTERM_NOTARIZE=0` and expects the two binaries at
-  `build_mac/bin/OceanTerm` + `build_x86/bin/OceanTerm` (the script's
-  defaults), which is exactly where the download-artifact steps place them.
+  breaking the macOS 11 floor), so `tools/build_libvterm_macos.sh` builds it
+  from a `neovim/libvterm` clone (pinned commit
+  `934bc2fbf21800ac3458a499df8820ca5fb45fd3`) and installs headers +
+  `libvterm.dylib` + `vterm.pc` into `vcpkg_installed/<triplet>`.
+- `build_libvterm_macos.sh` builds **both** arches every run — the binary's
+  only dynamic dependency is `@rpath/libvterm.dylib` (everything else is
+  static per the overlay triplets), so `package_macos_universal.sh` can
+  collect deps with just the vcpkg_installed trees present.
 
 ## Linux pipeline notes
 
