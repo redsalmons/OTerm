@@ -205,7 +205,7 @@ jobs:
   # -------------------------------------------------------------- Windows --
   windows-build:
     name: Windows ${{ matrix.arch }}
-    runs-on: windows-latest
+    runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:

@@ -19,9 +19,9 @@ packages and the App Store build all follow.
 | `OceanTerm-linux-fedora-arm64-<ver>.tar.gz` | `fedora:latest` container on `ubuntu-24.04-arm` | same | active |
 | `OceanTerm-linux-opensuse-x86_64-<ver>.tar.gz` | `opensuse/leap:16.0` container on `ubuntu-latest` | zypper deps + CMake/Ninja | active |
 | `OceanTerm-linux-opensuse-arm64-<ver>.tar.gz` | `opensuse/leap:16.0` container on `ubuntu-24.04-arm` | same | active |
-| `OceanTerm-win-x64-v<ver>-setup.exe` | `windows-latest` + vcpkg `x64-windows` | `build_installer.ps1` + `package_windows.nsi` (NSIS) | active |
-| `OceanTerm-win-arm64-v<ver>-setup.exe` | `windows-latest` cross-compile + vcpkg `arm64-windows` | same | active |
-| `OceanTerm-win-x86-v<ver>-setup.exe` | `windows-latest` + vcpkg `x86-windows` | same | active |
+| `OceanTerm-win-x64-v<ver>-setup.exe` | `windows-2022` + vcpkg `x64-windows` | `build_installer.ps1` + `package_windows.nsi` (NSIS) | active |
+| `OceanTerm-win-arm64-v<ver>-setup.exe` | `windows-2022` cross-compile + vcpkg `arm64-windows` | same | active |
+| `OceanTerm-win-x86-v<ver>-setup.exe` | `windows-2022` + vcpkg `x86-windows` | same | active |
 
 ## Signing
 
