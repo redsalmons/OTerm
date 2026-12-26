@@ -56,21 +56,76 @@ ShowUnInstDetails show
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_UNPAGE_FINISH
 
-; Languages
+; Languages (matching locales/)
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
-; TODO: Installer i18n - add German, French, Italian, Japanese, Russian, TradChinese, Finnish matching locales/
+!insertmacro MUI_LANGUAGE "TradChinese"
+!insertmacro MUI_LANGUAGE "German"
+!insertmacro MUI_LANGUAGE "French"
+!insertmacro MUI_LANGUAGE "Italian"
+!insertmacro MUI_LANGUAGE "Japanese"
+!insertmacro MUI_LANGUAGE "Russian"
+!insertmacro MUI_LANGUAGE "Finnish"
 
 ; Auto-detect system language
-!define MUI_LANGDLL_WINDOWTITLE "Installer Language"
-!define MUI_LANGDLL_INFO "Please select the language of the installer"
-
 Function .onInit
   !insertmacro MUI_LANGDLL_DISPLAY
 FunctionEnd
 
+; Section Names
+LangString NAME_SecMain ${LANG_ENGLISH} "Main Application"
+LangString NAME_SecMain ${LANG_SIMPCHINESE} "主程序"
+LangString NAME_SecMain ${LANG_TRADCHINESE} "主程式"
+LangString NAME_SecMain ${LANG_GERMAN} "Hauptanwendung"
+LangString NAME_SecMain ${LANG_FRENCH} "Application principale"
+LangString NAME_SecMain ${LANG_ITALIAN} "Applicazione principale"
+LangString NAME_SecMain ${LANG_JAPANESE} "メインアプリケーション"
+LangString NAME_SecMain ${LANG_RUSSIAN} "Основное приложение"
+LangString NAME_SecMain ${LANG_FINNISH} "Pääsovellus"
+
+LangString NAME_SecDesktop ${LANG_ENGLISH} "Desktop Shortcut"
+LangString NAME_SecDesktop ${LANG_SIMPCHINESE} "桌面快捷方式"
+LangString NAME_SecDesktop ${LANG_TRADCHINESE} "桌面捷徑"
+LangString NAME_SecDesktop ${LANG_GERMAN} "Desktop-Verknüpfung"
+LangString NAME_SecDesktop ${LANG_FRENCH} "Raccourci sur le bureau"
+LangString NAME_SecDesktop ${LANG_ITALIAN} "Collegamento sul desktop"
+LangString NAME_SecDesktop ${LANG_JAPANESE} "デスクトップショートカット"
+LangString NAME_SecDesktop ${LANG_RUSSIAN} "Ярлык на рабочем столе"
+LangString NAME_SecDesktop ${LANG_FINNISH} "Työpöydän pikakuvake"
+
+LangString TEXT_UninstallShortcut ${LANG_ENGLISH} "Uninstall ${APP_NAME}"
+LangString TEXT_UninstallShortcut ${LANG_SIMPCHINESE} "卸载 ${APP_NAME}"
+LangString TEXT_UninstallShortcut ${LANG_TRADCHINESE} "解除安裝 ${APP_NAME}"
+LangString TEXT_UninstallShortcut ${LANG_GERMAN} "${APP_NAME} deinstallieren"
+LangString TEXT_UninstallShortcut ${LANG_FRENCH} "Désinstaller ${APP_NAME}"
+LangString TEXT_UninstallShortcut ${LANG_ITALIAN} "Disinstalla ${APP_NAME}"
+LangString TEXT_UninstallShortcut ${LANG_JAPANESE} "${APP_NAME} のアンインストール"
+LangString TEXT_UninstallShortcut ${LANG_RUSSIAN} "Удалить ${APP_NAME}"
+LangString TEXT_UninstallShortcut ${LANG_FINNISH} "Poista ${APP_NAME}"
+
+; Section Descriptions
+LangString DESC_SecMain ${LANG_ENGLISH} "The main application files and required libraries."
+LangString DESC_SecMain ${LANG_SIMPCHINESE} "主程序文件及所需运行库。"
+LangString DESC_SecMain ${LANG_TRADCHINESE} "主程式檔案及所需執行庫。"
+LangString DESC_SecMain ${LANG_GERMAN} "Die Hauptprogrammdateien und erforderlichen Bibliotheken."
+LangString DESC_SecMain ${LANG_FRENCH} "Fichiers principaux de l'application et bibliothèques requises."
+LangString DESC_SecMain ${LANG_ITALIAN} "I file principali dell'applicazione e le librerie necessarie."
+LangString DESC_SecMain ${LANG_JAPANESE} "メインアプリケーションファイルおよび必要なライブラリ。"
+LangString DESC_SecMain ${LANG_RUSSIAN} "Основные файлы приложения и необходимые библиотеки."
+LangString DESC_SecMain ${LANG_FINNISH} "Sovelluksen pääohjelmatiedostot ja vaadittavat kirjastot."
+
+LangString DESC_SecDesktop ${LANG_ENGLISH} "Create a desktop shortcut."
+LangString DESC_SecDesktop ${LANG_SIMPCHINESE} "在桌面创建快捷方式。"
+LangString DESC_SecDesktop ${LANG_TRADCHINESE} "在桌面建立捷徑。"
+LangString DESC_SecDesktop ${LANG_GERMAN} "Einen Desktop-Kurzbefehl erstellen."
+LangString DESC_SecDesktop ${LANG_FRENCH} "Créer un raccourci sur le bureau."
+LangString DESC_SecDesktop ${LANG_ITALIAN} "Crea un collegamento sul desktop."
+LangString DESC_SecDesktop ${LANG_JAPANESE} "デスクトップショートカットを作成します。"
+LangString DESC_SecDesktop ${LANG_RUSSIAN} "Создать ярлык на рабочем столе."
+LangString DESC_SecDesktop ${LANG_FINNISH} "Luo työpöydän pikakuvake."
+
 ; Installer Sections
-Section "Main Application" SecMain
+Section "$(NAME_SecMain)" SecMain
     SectionIn RO
     
     SetOutPath "$INSTDIR"
@@ -93,18 +148,12 @@ Section "Main Application" SecMain
     ; Create start menu shortcuts
     CreateDirectory "${STARTMENU_DIR}"
     CreateShortCut "${STARTMENU_DIR}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\OceanTerm.ico" 0
-    CreateShortCut "${STARTMENU_DIR}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
+    CreateShortCut "${STARTMENU_DIR}\$(TEXT_UninstallShortcut).lnk" "$INSTDIR\Uninstall.exe"
 SectionEnd
 
-Section "Desktop Shortcut" SecDesktop
+Section "$(NAME_SecDesktop)" SecDesktop
     CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\OceanTerm.ico" 0
 SectionEnd
-
-; Section Descriptions
-LangString DESC_SecMain ${LANG_ENGLISH} "The main application files and required libraries."
-LangString DESC_SecMain ${LANG_SIMPCHINESE} "主程序文件及所需运行库。"
-LangString DESC_SecDesktop ${LANG_ENGLISH} "Create a desktop shortcut."
-LangString DESC_SecDesktop ${LANG_SIMPCHINESE} "在桌面创建快捷方式。"
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
     !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} $(DESC_SecMain)
@@ -117,14 +166,15 @@ Section "Uninstall"
     Delete "$INSTDIR\${APP_EXE}"
     Delete "$INSTDIR\*.dll"
     Delete "$INSTDIR\Uninstall.exe"
+    Delete "$INSTDIR\OceanTerm.ico"
     
     ; Remove directories
     RMDir /r "$INSTDIR\locales"
+    RMDir /r "$INSTDIR\manual"
     RMDir "$INSTDIR"
     
     ; Remove shortcuts
-    Delete "${STARTMENU_DIR}\${APP_NAME}.lnk"
-    Delete "${STARTMENU_DIR}\Uninstall.lnk"
+    Delete "${STARTMENU_DIR}\*.lnk"
     RMDir "${STARTMENU_DIR}"
     Delete "$DESKTOP\${APP_NAME}.lnk"
     

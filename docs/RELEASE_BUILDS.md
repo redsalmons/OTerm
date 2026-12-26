@@ -80,10 +80,7 @@ for `x86`, `x64`, and `arm64`:
 2. Stages `package_staging_<arch>/` (exe + app-local DLLs + locales + icon).
 3. Invokes NSIS `makensis /DAPP_ARCH=... /DAPP_VERSION=... /DSTAGING_DIR=... package_windows.nsi`
    and produces `OceanTerm-win-<arch>-v<ver>-setup.exe`.
-
-### Windows follow-ups / TODOs
-
-- **Installer i18n (安装包国际化)**: `package_windows.nsi` 目前仅配置了英语 (English) 与简体中文 (SimpChinese)。后续需扩展支持应用现有的完整语言列表 (`de`, `fr`, `it`, `ja`, `ru`, `zh_TW`, `fi`)，补全 NSIS `MUI_LANGUAGE` 与组件描述文本 (`LangString`)。
+   - **Installer i18n**: `package_windows.nsi` 内置全套 9 种语言支持（English, SimpChinese, TradChinese, German, French, Italian, Japanese, Russian, Finnish），组件名、桌面快捷方式及卸载项均实现完整国际化。
 
 ## Local equivalents
 
