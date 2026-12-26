@@ -17,8 +17,8 @@ packages and the App Store build all follow.
 | `OceanTerm-linux-ubuntu-arm64-<ver>.tar.gz` | `ubuntu-24.04-arm` | same | active |
 | `OceanTerm-linux-fedora-x86_64-<ver>.tar.gz` | `fedora:latest` container on `ubuntu-latest` | dnf deps + CMake/Ninja | active |
 | `OceanTerm-linux-fedora-arm64-<ver>.tar.gz` | `fedora:latest` container on `ubuntu-24.04-arm` | same | active |
-| `OceanTerm-linux-opensuse-x86_64-<ver>.tar.gz` | `opensuse/leap:15.6` container on `ubuntu-latest` | zypper deps + CMake/Ninja | active |
-| `OceanTerm-linux-opensuse-arm64-<ver>.tar.gz` | `opensuse/leap:15.6` container on `ubuntu-24.04-arm` | same | active |
+| `OceanTerm-linux-opensuse-x86_64-<ver>.tar.gz` | `opensuse/leap:16.0` container on `ubuntu-latest` | zypper deps + CMake/Ninja | active |
+| `OceanTerm-linux-opensuse-arm64-<ver>.tar.gz` | `opensuse/leap:16.0` container on `ubuntu-24.04-arm` | same | active |
 | `OceanTerm-win-x64-v<ver>-setup.exe` | `windows-latest` + vcpkg `x64-windows` | `build_installer.ps1` + `package_windows.nsi` (NSIS) | **pending** |
 | `OceanTerm-win-arm64-v<ver>-setup.exe` | `windows-latest` cross-compile + vcpkg `arm64-windows` | same | **pending** |
 
