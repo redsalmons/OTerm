@@ -1,117 +1,70 @@
+<div align="center">
+
+<img src="OTerm-GitHub.png" alt="OceanTerm" width="128" height="128">
+
 # OceanTerm
 
-A modern terminal emulator application built with wxWidgets and libvterm, designed for efficient SSH connections and file transfers.
+**Simplicity is a way of life**
+
+*Small, fast software for people who live in the terminal.*
+
+[![Release](https://img.shields.io/github/v/release/redsalmons/OTerm)](https://github.com/redsalmons/OTerm/releases)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue)](https://github.com/redsalmons/OTerm/releases)
+[![License](https://img.shields.io/badge/license-Proprietary-lightgrey)](LICENSE)
+
+</div>
+
+A modern terminal emulator built with wxWidgets and libvterm — efficient SSH connections, SFTP file transfer, and end-to-end encrypted multi-device sync.
+
+## Screenshot
+
+<div align="center">
+<img src="store-assets/01-ssh-split-2880x1800.png" alt="OceanTerm main window" width="900">
+</div>
 
 ## Features
 
-- **Multiple Terminal Sessions**: Support for multiple SSH connections in a tabbed interface
-- **File Transfer**: Built-in SFTP file transfer with drag-and-drop support
-- **Custom Title Bar**: Customizable window title bar with tab management
-- **Internationalization**: Support for English and Chinese languages
-- **Device Management**: Save and manage connection profiles with search and filter
-- **Security**: Master password protection for stored credentials
-- **Dark Theme**: Modern dark UI design
+- **Multi-session terminals** — tabbed SSH connections with per-session scrollback files, selectable colour themes, and CJK-capable monospace fonts
+- **SFTP file transfer** — built-in transfers with drag-and-drop
+- **Device management** — saved connection profiles with search and filter, master-password protected credentials
+- **Accounts & Pro** — sign in with Apple / Google / GitHub / Microsoft; licenses are Ed25519-signed and bound to your account
+- **E2E encrypted sync** (Pro) — zero-knowledge sync of hosts and settings across devices; new devices must be approved by a trusted member; automatic 10-minute sync plus manual Sync Now
+- **System proxy aware** — account and sync traffic honours OS-configured proxies with bounded timeouts
+- **Native feel** — custom title bar, system appearance (dark/light) on all platforms, bilingual UI (English / 中文)
+- **Built-in user manual** — under the Help menu
 
-## Requirements
+## Downloads
 
-- C++11 compatible compiler
-- CMake 3.10 or higher
-- wxWidgets 3.2 or higher
-- libvterm
-- vcpkg (for dependency management)
+| Platform | Package | Notes |
+|---|---|---|
+| **macOS** (universal) | `OceanTerm-macos-universal-1.1.0.dmg` | Apple Silicon + Intel, signed & notarized, requires macOS 12+ |
+| **Windows x86 / x64 / arm64** | `OceanTerm-win-*-v1.1.0-setup.exe` | NSIS installer, 9-language UI, MSVC CRT bundled |
+| **Linux x86_64 / arm64** | `OceanTerm-linux-universal-*-1.1.0.deb` `.rpm` | One universal package per arch — Ubuntu 22.04/24.04, Fedora, openSUSE verified |
 
-## Building
+Get them all from [**Releases**](https://github.com/redsalmons/OTerm/releases).
 
-### Windows (Visual Studio)
+## Usage
+
+1. Launch OceanTerm
+2. Set your master password on first launch (encrypts stored credentials)
+3. Click **+** to add an SSH connection (host, port, user, auth)
+4. Connect — the drawer menu (hamburger) holds settings and overflow tabs
+5. Sign in (optional) to activate Pro and enable multi-device sync
+
+## Building from source
+
+Requirements: CMake 3.10+, a C++17 compiler, wxWidgets 3.2+, libvterm, libcurl — or let [vcpkg](https://vcpkg.io) provide them.
 
 ```bash
-# Install dependencies using vcpkg
-vcpkg install wxwidgets:x64-windows "curl[core,ssl]:x64-windows"
-
-# Build the project
-mkdir build
-cd build
+mkdir build && cd build
 cmake .. -DCMAKE_TOOLCHAIN_FILE=[vcpkg-root]/scripts/buildsystems/vcpkg.cmake
 cmake --build . --config Release
 ```
 
-### Linux
+Platform details: `CMakeLists.txt` (macOS/Linux), `CMakeLists.windows.txt` + `build_installer.ps1` (Windows), `package_macos_universal.sh` (signed/notarized DMG), `package_linux.sh` (deb/rpm). See [docs/RELEASE_BUILDS.md](docs/RELEASE_BUILDS.md).
 
-Session persistence uses the desktop keyring when wxWidgets supports `wxSecretStore`.
-Without it the session stays in memory; no plaintext token is written.
+## Links
 
-```bash
-# Install dependencies
-sudo apt-get install libcurl4-openssl-dev libwxgtk3.2-dev libgtk-3-dev libvterm-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core fonts-noto-cjk cmake build-essential
-
-# Build the project
-mkdir build
-cd build
-cmake ..
-make
-```
-
-### macOS
-
-```bash
-# Install dependencies using Homebrew
-brew install wxwidgets libvterm cmake
-
-# Build the project
-mkdir build
-cd build
-cmake ..
-make
-
-# Package as DMG (optional)
-./package_macos.sh
-```
-
-## Usage
-
-1. Run the application
-2. Set up your master password on first launch (encrypts stored credentials)
-3. Click the "+" button to add a new terminal connection
-4. Configure SSH connection settings (host, port, username, authentication)
-5. Connect to your remote server
-6. Use the drawer menu (hamburger icon) to access settings and overflow tabs
-
-## Device Management
-
-- **Add Connection**: Click "+" button, fill in connection details, and save
-- **Open Connection**: Click "Open" button on device list to connect
-- **Delete Connection**: Click "Delete" button to remove a profile
-- **Search**: Use search box to filter connection list
-
-## File Transfer
-
-After connecting to a remote server, use the built-in SFTP feature to:
-- Upload and download files
-- Browse remote directories
-- Manage remote files with drag-and-drop
-
-## Project Structure
-
-- `src/` - Source code files
-- `locales/` - Translation files (.po format)
-- `imgui/` - ImGui library integration
-- `libvterm/` - libvterm terminal emulation library
-- `build/` - Build output directory
-
-## Configuration
-
-Settings are saved in `settings.json` in the workspace directory. Connection profiles are encrypted using the master password.
-
-## Security
-
-- Master password encrypts all stored credentials
-- No password recovery mechanism - keep your master password safe
-- Secure SSH connections with standard protocols
-
-## License
-
-See LICENSE file for details.
-
-## Download
-
-Pre-built macOS DMG packages are available in the [Releases](https://github.com/redsalmons/OTerm/releases) section.
+- Website: [freedomsalmon.com](https://oterm-home.freedomsalmon.com)
+- Sync server (Cloudflare Worker): [`cfserver/`](cfserver/)
+- Design docs: [`docs/`](docs/)
