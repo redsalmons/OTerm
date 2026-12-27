@@ -251,7 +251,7 @@ wxPanel* SettingsDialog::CreateSyncPanel(wxWindow* parent) {
     wxButton* syncNowBtn = new wxButton(m_syncPanel, wxID_ANY,
                                         TranslationHelper::Tr("syncNow"));
     syncNowBtn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-        SyncEngine::Instance().RequestSync();
+        SyncEngine::Instance().RequestSync(true);
         UpdateSyncPanel();
     });
     btnSizer->Add(syncNowBtn, 0, wxALL, 5);

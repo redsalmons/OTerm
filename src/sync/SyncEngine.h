@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <set>
 #include <vector>
 #include <memory>
 #include <mutex>
@@ -32,7 +33,7 @@ public:
 
     // Sync control (UI thread safe)
     bool Enabled() const;
-    void RequestSync();                  // debounced full cycle
+    void RequestSync(bool forcePush = false); // debounced full cycle
     void MarkDirty();                    // local config changed → schedule push
     void Flush();                        // final push + stop worker
     void Shutdown();
@@ -57,13 +58,14 @@ private:
     void WorkerMain();
     void EnsureWorker();
     bool EnsureStore();
-    bool FullSync(std::string& errOut);
+    bool FullSync(std::string& errOut, bool forcePush);
 
     // pipeline stages (worker thread, m_mutex held by caller where noted)
     bool PullMembers(std::string& errOut);
     bool PushMembers(std::string& errOut);
     bool PullObject(const std::string& name, nlohmann::json& dataOut,
-                    std::string& errOut);
+                    std::string& errOut,
+                    std::set<std::string>* wrappedFpsOut = nullptr);
     bool PushObject(const std::string& name, const nlohmann::json& data,
                     std::string& errOut);
     bool PushManifest(const nlohmann::json& manifestBody,
@@ -72,7 +74,8 @@ private:
     // crypto envelope
     std::string SealData(const nlohmann::json& data);
     bool OpenData(const std::string& objBody, nlohmann::json& dataOut,
-                  std::string& senderFpOut);
+                  std::string& senderFpOut,
+                  std::set<std::string>* wrappedFpsOut = nullptr);
 
     // merge
     bool MergeDevices(const nlohmann::json& remoteData);

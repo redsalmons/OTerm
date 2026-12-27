@@ -40,12 +40,12 @@ std::string SyncEngine::LastError() const {
     return m_lastError;
 }
 
-void SyncEngine::RequestSync() {
+void SyncEngine::RequestSync(bool forcePush) {
     {
         std::lock_guard<std::mutex> lk(m_mutex);
         EnsureWorker();
         m_syncRequested = true;
-        m_forcePush = true;
+        m_forcePush = m_forcePush || forcePush;
     }
     m_cv.notify_one();
 }
@@ -210,7 +210,10 @@ bool SyncEngine::ApproveMember(const std::string& pubkeyB64) {
     std::string err;
     if (!EnsureStore() || !PushMembers(err)) return false;
     if (OnMemberJoined) OnMemberJoined(name);
-    MarkDirty();
+    // Pull fresh (members now include the new device) then repush every
+    // object so wrapped_ks covers it — content-equal objects still need
+    // a rewrap for the new member to decrypt anything.
+    RequestSync(true);
     return true;
 }
 
@@ -223,7 +226,8 @@ bool SyncEngine::RemoveMember(const std::string& pubkeyB64) {
     }
     std::string err;
     if (!EnsureStore() || !PushMembers(err)) return false;
-    MarkDirty();
+    // Rewrap objects promptly so the removed member stops decrypting.
+    RequestSync(true);
     return true;
 }
 
@@ -255,7 +259,7 @@ void SyncEngine::WorkerMain() {
         lk.unlock();
 
         std::string err;
-        bool ok = FullSync(err);
+        bool ok = FullSync(err, push);
 
         lk.lock();
         m_syncing = false;
@@ -287,7 +291,7 @@ void SyncEngine::EnsureWorker() {
     m_worker = std::thread(&SyncEngine::WorkerMain, this);
 }
 
-bool SyncEngine::FullSync(std::string& errOut) {
+bool SyncEngine::FullSync(std::string& errOut, bool forcePush) {
     if (!EnsureStore()) {
         errOut = "not joined";
         return false;
@@ -321,10 +325,18 @@ bool SyncEngine::FullSync(std::string& errOut) {
     }
 
     // Pull + merge + push each data object
+    std::set<std::string> validFps;
+    {
+        std::lock_guard<std::mutex> lk(m_membersMtx);
+        for (const auto* m : m_members.Valid())
+            validFps.insert(CryptoUtils::PubkeyFingerprint(
+                CryptoUtils::Base64Decode(m->pubkey)));
+    }
     bool anyPushed = false;
     for (const char* name : {kObjDevices, kObjSettings}) {
         json remote;
-        if (!PullObject(name, remote, errOut)) {
+        std::set<std::string> wrappedFps;
+        if (!PullObject(name, remote, errOut, &wrappedFps)) {
             if (m_store->NotFound()) {
                 remote = json::object();
             } else {
@@ -339,9 +351,12 @@ bool SyncEngine::FullSync(std::string& errOut) {
             if (!MergeSettings(remote)) return false;
             merged = LocalSettingsPayload();
         }
-        // push if local changed or remote payload differs from merged result
+        // push if local changed, remote payload differs from merged result,
+        // or wrapped_ks no longer covers exactly the valid members — a
+        // device endorsed after the last push cannot decrypt until rewrapped
         bool remoteDiffers = remote.is_object() && remote.dump() != merged.dump();
-        if (m_dirty || remote.is_null() || remoteDiffers) {
+        if (forcePush || m_dirty || remote.is_null() || remoteDiffers ||
+            wrappedFps != validFps) {
             if (!PushObject(name, merged, errOut)) return false;
             anyPushed = true;
             long now = (long)time(nullptr);
@@ -358,7 +373,7 @@ bool SyncEngine::FullSync(std::string& errOut) {
                           haveManifest ? std::to_string(expected) : "none",
                           errOut)) {
             if (m_store->Conflict()) {
-                return FullSync(errOut); // someone pushed first: redo once
+                return FullSync(errOut, forcePush); // someone pushed first: redo once
             }
             return false;
         }
@@ -443,11 +458,16 @@ std::string SyncEngine::SealData(const json& data) {
 }
 
 bool SyncEngine::OpenData(const std::string& objBody, json& dataOut,
-                          std::string& senderFpOut) {
+                          std::string& senderFpOut,
+                          std::set<std::string>* wrappedFpsOut) {
     auto& st = SyncState::Instance();
     json obj;
     try { obj = json::parse(objBody); } catch (...) { return false; }
 
+    if (wrappedFpsOut && obj.contains("wrapped_ks")) {
+        for (const auto& [k, v] : obj["wrapped_ks"].items())
+            wrappedFpsOut->insert(k);
+    }
     std::string fp = st.Fingerprint();
     if (!obj.contains("wrapped_ks") ||
         !obj["wrapped_ks"].contains(fp)) {
@@ -489,14 +509,15 @@ bool SyncEngine::OpenData(const std::string& objBody, json& dataOut,
 }
 
 bool SyncEngine::PullObject(const std::string& name, json& dataOut,
-                            std::string& errOut) {
+                            std::string& errOut,
+                            std::set<std::string>* wrappedFpsOut) {
     std::string body;
     if (!m_store->GetObject(name, body)) {
         errOut = m_store->LastError();
         return false;
     }
     std::string senderFp;
-    if (!OpenData(body, dataOut, senderFp)) {
+    if (!OpenData(body, dataOut, senderFp, wrappedFpsOut)) {
         errOut = "decrypt/verify failed";
         return false;
     }
