@@ -2,7 +2,7 @@
 
 <table>
 <tr>
-<td><img src="OTerm-GitHub.png" alt="OceanTerm" width="96"></td>
+<td><img src="app-icon.png" alt="OceanTerm" width="96"></td>
 <td>
 <h1>OceanTerm</h1>
 <strong>Simplicity is a way of life</strong><br>
