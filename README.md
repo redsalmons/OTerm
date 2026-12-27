@@ -16,10 +16,15 @@
 
 A modern terminal emulator built with wxWidgets and libvterm — efficient SSH connections, SFTP file transfer, and end-to-end encrypted multi-device sync.
 
-## Screenshot
+## Screenshots
 
 <div align="center">
-<img src="store-assets/01-ssh-split-2880x1800.png" alt="OceanTerm main window" width="900">
+<table>
+<tr>
+<td><img src="store-assets/01-ssh-split-2880x1800.png" alt="OceanTerm main window" width="440"></td>
+<td><img src="store-assets/02-upgrade-pro.png" alt="Upgrade to Pro" width="440"></td>
+</tr>
+</table>
 </div>
 
 ## Features
