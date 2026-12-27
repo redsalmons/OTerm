@@ -1,12 +1,15 @@
 <div align="center">
 
-<img src="OTerm-GitHub.png" alt="OceanTerm" width="128" height="128">
-
-# OceanTerm
-
-**Simplicity is a way of life**
-
-*Small, fast software for people who live in the terminal.*
+<table>
+<tr>
+<td><img src="OTerm-GitHub.png" alt="OceanTerm" width="96"></td>
+<td>
+<h1>OceanTerm</h1>
+<strong>Simplicity is a way of life</strong><br>
+<em>Small, fast software for people who live in the terminal.</em>
+</td>
+</tr>
+</table>
 
 [![Release](https://img.shields.io/github/v/release/redsalmons/OTerm)](https://github.com/redsalmons/OTerm/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue)](https://github.com/redsalmons/OTerm/releases)
