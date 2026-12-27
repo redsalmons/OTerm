@@ -111,6 +111,7 @@ bool SyncState::EnsureIdentity() {
 
 void SyncState::MarkDeleted(const std::string& entryId, long ts) {
     m_tombstones[entryId] = ts;
+    Save();
 }
 
 bool SyncState::Tombstoned(const std::string& entryId) const {

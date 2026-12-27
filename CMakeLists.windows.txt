@@ -64,6 +64,7 @@ add_executable(OceanTerm WIN32
     src/AccountPanel.cpp
     src/UpgradeView.cpp
     src/AccountHttp.cpp
+    src/SystemProxyDetector.cpp
     src/CryptoUtils.cpp
     src/sync/SyncHttpClient.cpp
     src/sync/SyncCloud.cpp

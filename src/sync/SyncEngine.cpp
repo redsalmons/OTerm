@@ -629,16 +629,20 @@ bool SyncEngine::MergeDevices(const json& remoteData) {
     for (const auto& [id, rDel] : remoteDeleted) {
         st.MarkDeleted(id, rDel);
     }
+    const size_t countBeforeErase = local.size();
     local.erase(std::remove_if(local.begin(), local.end(),
         [&](const DeviceConfig& d) {
             return st.Tombstoned(d.id) &&
                    st.TombstoneAt(d.id) >= d.modified_at;
         }), local.end());
+    if (local.size() != countBeforeErase) {
+        changed = true;
+    }
 
     st.PruneTombstones(kTombstoneKeepSeconds);
     st.Save();
     if (changed) {
-        DeviceConfig::SaveToFile(local);
+        DeviceConfig::SaveToFile(local, false);
         if (OnDevicesChanged) OnDevicesChanged();
     }
     return true;

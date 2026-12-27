@@ -318,7 +318,7 @@ std::vector<DeviceConfig> DeviceConfig::LoadFromFile() {
     return devices;
 }
 
-void DeviceConfig::SaveToFile(const std::vector<DeviceConfig>& devices) {
+void DeviceConfig::SaveToFile(const std::vector<DeviceConfig>& devices, bool notifySync) {
     json data;
     data["root"] = json::array();
 
@@ -353,7 +353,9 @@ void DeviceConfig::SaveToFile(const std::vector<DeviceConfig>& devices) {
     }
 
     GlobalConfig::WriteFileAtomic(configPath.ToStdString(), data.dump(2));
-    SyncEngine::Instance().MarkDirty();
+    if (notifySync) {
+        SyncEngine::Instance().MarkDirty();
+    }
 }
 
 bool DeviceConfig::SaveLoginCredentials(const std::string& deviceId,
@@ -374,7 +376,10 @@ bool DeviceConfig::SaveLoginCredentials(const std::string& deviceId,
         it->username = username;
         changed = true;
     }
-    if (changed) SaveToFile(devices);
+    if (changed) {
+        it->modified_at = (long)time(nullptr);
+        SaveToFile(devices);
+    }
     return true;
 }
 

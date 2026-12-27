@@ -392,17 +392,28 @@ void ConnectionDialog::OnSave(wxCommandEvent& event) {
         m_currentDevice.password = DeviceConfig::SanitizeKeyMaterial(keyContent.ToStdString());
     }
 
-    // Find and update by group and name, or add as new
+    m_currentDevice.modified_at = (long)time(nullptr);
+
     bool found = false;
-    for (auto& dev : m_devices) {
-        if (dev.group == m_currentDevice.group && dev.name == m_currentDevice.name) {
-            dev = m_currentDevice;
-            found = true;
-            break;
+    if (!m_currentDevice.id.empty()) {
+        for (auto& dev : m_devices) {
+            if (dev.id == m_currentDevice.id) {
+                dev = m_currentDevice;
+                found = true;
+                break;
+            }
         }
     }
     if (!found) {
-        // Generate a unique ID
+        for (auto& dev : m_devices) {
+            if (dev.group == m_currentDevice.group && dev.name == m_currentDevice.name) {
+                dev = m_currentDevice;
+                found = true;
+                break;
+            }
+        }
+    }
+    if (!found) {
         m_currentDevice.id = m_currentDevice.group + "/" + m_currentDevice.name;
         m_devices.push_back(m_currentDevice);
     }

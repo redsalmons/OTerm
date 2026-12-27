@@ -66,6 +66,7 @@ set(SOURCES
     src/AccountPanel.cpp
     src/UpgradeView.cpp
     src/AccountHttp.cpp
+    src/SystemProxyDetector.cpp
     src/TranslationHelper.cpp
     src/CryptoUtils.cpp
     src/sync/SyncHttpClient.cpp

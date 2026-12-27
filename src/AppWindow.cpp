@@ -280,13 +280,13 @@ bool MyApp::OnInit() {
         // Config sync: load local state and kick the background engine.
         // Remote-merged devices surface through the existing update event.
         SyncState::Instance().Load();
+        SyncEngine::Instance().OnDevicesChanged = []() {
+            if (wxTheApp && wxTheApp->GetTopWindow()) {
+                wxQueueEvent(wxTheApp->GetTopWindow(),
+                             new wxCommandEvent(wxEVT_DEVICE_LIST_UPDATE));
+            }
+        };
         if (SyncState::Instance().Enabled()) {
-            SyncEngine::Instance().OnDevicesChanged = []() {
-                if (wxTheApp && wxTheApp->GetTopWindow()) {
-                    wxQueueEvent(wxTheApp->GetTopWindow(),
-                                 new wxCommandEvent(wxEVT_DEVICE_LIST_UPDATE));
-                }
-            };
             SyncEngine::Instance().RequestSync();
         }
 

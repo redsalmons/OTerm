@@ -24,7 +24,5 @@ public:
                      const std::string& body);
 
 private:
-    std::string m_host;
-    int m_port = 443;
-    bool m_tls = true;               // false for http:// base urls
+    std::string m_baseUrl;
 };

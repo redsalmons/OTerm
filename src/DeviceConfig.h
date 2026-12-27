@@ -16,7 +16,7 @@ struct DeviceConfig {
     long modified_at = 0;   // unix ts; sync merge arbitration
 
     static std::vector<DeviceConfig> LoadFromFile();
-    static void SaveToFile(const std::vector<DeviceConfig>& devices);
+    static void SaveToFile(const std::vector<DeviceConfig>& devices, bool notifySync = true);
 
     // Normalize pasted PEM/OpenSSH private key material: LF line endings,
     // per-line whitespace trim (terminal selections pad lines to column
